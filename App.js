@@ -1,20 +1,90 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useFonts, AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from '@expo-google-fonts/atkinson-hyperlegible';
+import { api, CONFIGURED, DEMO } from './src/api';
+import { battery, planReminders, setupNotifications } from './src/phone';
+import Start from './src/Start';
+import Senior from './src/Senior';
+import Family from './src/Family';
+import { Btn, C, H, Screen, T } from './src/ui';
 
-export default function App() {
-  return (
-    <View style={styles.container}>
-      <Text>Open up App.js to start working on your app!</Text>
-      <StatusBar style="auto" />
-    </View>
-  );
+const clock = () => new Date().toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
+const store = {
+  get: async (k) => { if (DEMO) return null; try { return JSON.parse(await AsyncStorage.getItem(k)); } catch { return null; } },
+  set: async (k, v) => { if (!DEMO) await AsyncStorage.setItem(k, JSON.stringify(v)); },
+};
+
+function Main() {
+  const [st, setSt] = useState(undefined);
+  const [pending, setPending] = useState(null); // dagen et svar gjelder, til serveren har bekreftet det
+  const [stale, setStale] = useState(null); const [notifOk, setNotifOk] = useState(true);
+  const lastOk = useRef(null); const pend = useRef(null); const busy = useRef(false); const asked = useRef(null);
+  const markPending = async (d) => { pend.current = d; setPending(d); await store.set('pending', d); };
+
+  const refresh = useCallback(async () => {
+    if (busy.current) return; busy.current = true;
+    try {
+      const level = await battery();
+      if (pend.current) {
+        if (pend.current !== api.today()) await markPending(null);
+        else {
+          // «ikke_tilgang» betyr at familien har slettet koblingen. Da hjelper det ikke å prøve igjen.
+          const r = await api.checkIn(pend.current, level).catch((e) => { if (e?.message === 'ikke_tilgang') return 'feil_dag'; throw e; });
+          if (r === 'ok' || r === 'feil_dag') await markPending(null);
+        }
+      }
+      const s = await api.getState();
+      setSt(s); setStale(null); lastOk.current = clock(); await store.set('state', s);
+      if (s.role === 'senior') api.heartbeat(level).catch(() => {});
+      if (s.role) {
+        if (asked.current !== s.role) { asked.current = s.role; setupNotifications(s.role === 'family').then(setNotifOk).catch(() => { asked.current = null; setNotifOk(false); }); }
+        planReminders(s, level);
+      }
+    } catch {
+      const c = await store.get('state');
+      setSt((x) => {
+        const y = x ?? c; if (!y) return y === undefined ? null : y;
+        // Gårsdagens «alt bra» skal aldri vises som dagens.
+        return y.role && y.day !== api.today() ? { ...y, day: api.today(), status: 'venter', checkedAt: null, canUndo: false } : y;
+      });
+      setStale(lastOk.current ?? 'ukjent');
+    } finally { busy.current = false; }
+  }, []);
+
+  useEffect(() => {
+    (async () => { const p = await store.get('pending'); pend.current = p; setPending(p); refresh(); })();
+    const t = setInterval(refresh, 20000);
+    const a = AppState.addEventListener('change', (x) => { if (x === 'active') { asked.current = null; refresh(); } });
+    return () => { clearInterval(t); a.remove(); };
+  }, [refresh]);
+
+  const check = async () => { await markPending(api.today()); while (busy.current) await new Promise((r) => setTimeout(r, 50)); await refresh(); };
+  const undo = async () => { try { await api.undo(); } catch {} refresh(); };
+  const [sending, setSending] = useState(false);
+  const onCheck = async () => { setSending(true); try { await check(); } finally { setSending(false); } };
+
+  if (st === undefined || sending) return <View style={{ flex: 1, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center', gap: 16 }}><ActivityIndicator size="large" color={C.ink} /><T bold size={24}>{sending ? 'Sender svaret' : 'Alt bra?'}</T></View>;
+  if (st === null) return <Screen><H>Får ikke kontakt</H><T size={21}>Sjekk at telefonen har nett, og prøv igjen.</T><Btn big kind="sun" label="Prøv igjen" onPress={refresh} /></Screen>;
+  return <>
+    {DEMO ? <DemoBar s={api.demo} refresh={refresh} st={st} /> : null}
+    <View style={{ flex: 1 }}>{!st.role ? <Start onDone={async () => { if (DEMO) api.demo.role = 'family'; await refresh(); }} />
+      : st.role === 'senior' ? <Senior st={st} pending={pending} onCheck={onCheck} onUndo={undo} onLeft={refresh} notifOk={notifOk} />
+        : <Family st={st} stale={stale} refresh={refresh} notifOk={notifOk} />}</View>
+  </>;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+function DemoBar({ s, refresh }) {
+  const pick = (k, v) => () => { s[k] = v; if (k === 'now') { s.at = null; s.handled = null; } refresh(); };
+  const B = ({ k, v, l }) => <Pressable accessibilityRole="button" onPress={pick(k, v)} style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: s[k] === v ? C.sun : C.white }}><T bold size={15}>{l}</T></Pressable>;
+  return <View style={{ backgroundColor: '#5B6B72', padding: 8, gap: 6 }}>
+    <View style={{ flexDirection: 'row', gap: 6 }}><B k="role" v="senior" l="Mammas mobil" /><B k="role" v="family" l="Din mobil" /></View>
+    <View style={{ flexDirection: 'row', gap: 6 }}>{['08.12', '10.05', '10.31'].map((t) => <B key={t} k="now" v={t} l={`Kl. ${t}`} />)}</View>
+  </View>;
+}
+export default function App() {
+  const [ok] = useFonts({ AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
+  if (!ok) return null;
+  return <SafeAreaProvider><StatusBar style="auto" />{CONFIGURED ? <Main /> : <Screen><H>Appen mangler oppsett</H><T>Databaseadressen er ikke satt. Se LESMEG.</T></Screen>}</SafeAreaProvider>;
+}

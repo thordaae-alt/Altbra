@@ -1,24 +1,40 @@
 {
   "expo": {
-    "name": "altbra-app",
-    "slug": "altbra-app",
+    "name": "Alt bra?",
+    "slug": "altbra",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "no.vokstfra.altbra",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "nb"
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFC93C",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "package": "no.vokstfra.altbra"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "scheme": "altbra",
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#FFC93C",
+          "defaultChannel": "varsler"
+        }
+      ],
+      "expo-font"
+    ]
   }
 }

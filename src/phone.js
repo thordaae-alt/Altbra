@@ -1,0 +1,54 @@
+// Varsler og batteri. Alt her er tillegg: feiler noe, skal appen fortsatt virke.
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import * as Battery from 'expo-battery';
+import Constants from 'expo-constants';
+import { api, DEMO } from './api';
+
+const web = Platform.OS === 'web';
+if (!web) Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
+
+export async function battery() {
+  if (web) return null;
+  try { const l = await Battery.getBatteryLevelAsync(); return l >= 0 ? Math.round(l * 100) : null; } catch { return null; }
+}
+
+// Returnerer true når varsler er slått på.
+export async function setupNotifications(wantPush) {
+  if (web || DEMO) return true;
+  if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync('varsler', { name: 'Varsler', importance: Notifications.AndroidImportance.MAX, sound: 'default' });
+  let p = await Notifications.getPermissionsAsync();
+  if (!p.granted && p.canAskAgain) p = await Notifications.requestPermissionsAsync();
+  if (!p.granted) return false;
+  if (wantPush) {
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+    const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+    await api.savePushToken(data);
+  }
+  return true;
+}
+
+// Påminnelsene ligger på mammas egen telefon og virker derfor også uten nett.
+// Planlegges 14 dager fram, og legges på nytt hver gang appen åpnes.
+let running = Promise.resolve();
+export function planReminders(state, level) {
+  if (web || DEMO || state?.role !== 'senior') return;
+  running = running.then(async () => {
+    await Notifications.cancelAllScheduledNotificationsAsync();
+    const [h, m] = state.deadline.split('.').map(Number);
+    const at = (days, hh, mm) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hh, mm, 0, 0); return d; };
+    const plan = (date, title, body) => date > new Date() && Notifications.scheduleNotificationAsync({
+      content: { title, body, sound: 'default' },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: 'varsler' },
+    });
+    for (let i = 0; i < 14; i++) {
+      const d = at(i, h, m); const iso = d.toLocaleDateString('sv-SE');
+      if (state.pausedUntil && iso <= state.pausedUntil) continue;
+      if (i === 0 && state.status === 'ok') continue;
+      await plan(d, `Hei ${state.seniorName}, går det bra?`, 'Trykk her og svar «Alt bra».');
+    }
+    if (level != null && level <= 40) await plan(at(0, 20, 0), 'Husk å lade telefonen', 'Da virker den i morgen tidlig.');
+  }).catch((e) => console.warn('påminnelser', e));
+}

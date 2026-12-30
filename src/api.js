@@ -1,0 +1,55 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createClient } from '@supabase/supabase-js';
+import { createDemo } from './demo';
+
+export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
+// Sperre: appen nekter å starte mot noe annet enn Supabase-prosjektet Altbra.
+const ALTBRA_URL = 'https://scnizxmjlcqhovzrocis.supabase.co';
+export const CONFIGURED = DEMO || (url === ALTBRA_URL && !!key);
+
+export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
+
+function createLive() {
+  const db = createClient(url, key, {
+    auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    global: { fetch: (u, o = {}) => {
+      const c = new AbortController(); const t = setTimeout(() => c.abort(), 10000);
+      return fetch(u, { ...o, signal: c.signal }).finally(() => clearTimeout(t));
+    } },
+  });
+  // Ingen passord: telefonen får sin egen anonyme bruker første gang.
+  let signing = null;
+  const session = async () => {
+    const { data } = await db.auth.getSession();
+    if (data.session) return;
+    signing ??= db.auth.signInAnonymously().finally(() => { signing = null; });
+    const { error } = await signing;
+    if (error) throw error;
+  };
+  const call = async (fn, args) => {
+    await session();
+    const { data, error } = await db.rpc(fn, args);
+    if (error) throw error;
+    return data;
+  };
+  return {
+    today,
+    getState: () => call('get_state'),
+    createCircle: (f) => call('create_circle', { p_my_name: f.me, p_senior_name: f.senior, p_deadline: f.deadline.replace('.', ':'), p_senior_phone: f.phone, p_neighbour_name: f.nName, p_neighbour_phone: f.nPhone }),
+    createCode: (role) => call('create_code', { p_role: role }),
+    join: (code, name, consent) => call('join_with_code', { p_code: code, p_name: name, p_consent: consent }),
+    checkIn: (day, battery) => call('check_in', { p_day: day, p_battery: battery }),
+    undo: () => call('undo_check_in'),
+    heartbeat: (battery) => call('heartbeat', { p_battery: battery }),
+    requestCall: () => call('request_call'),
+    takeAlert: () => call('take_alert'),
+    setDeadline: (t) => call('set_deadline', { p_deadline: t.replace('.', ':') }),
+    setPause: (d) => call('set_pause', { p_until: d }),
+    sendGreeting: (t) => call('send_greeting', { p_text: t }),
+    savePushToken: (t) => call('save_push_token', { p_token: t }),
+    leave: () => call('leave_circle'),
+  };
+}
+export const api = DEMO ? createDemo() : CONFIGURED ? createLive() : null;

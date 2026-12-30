@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react';
+import { Linking, View } from 'react-native';
+import { api } from './api';
+import { Btn, C, Card, Err, Field, H, Link, Screen, T, Times } from './ui';
+
+const DAYS = ['sø', 'ma', 'ti', 'on', 'to', 'fr', 'lø'];
+const Row = ({ a, b, last }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: C.line }}><T size={18}>{a}</T><T bold size={18}>{b}</T></View>;
+const plusDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const nice = (iso) => iso.split('-').reverse().slice(0, 2).join('.');
+
+function Settings({ st, refresh, close }) {
+  const [code, setCode] = useState(null); const [err, setErr] = useState(null); const [sure, setSure] = useState(false);
+  const act = async (fn) => { setErr(null); try { await fn(); await refresh(); } catch { setErr('Det ble ikke lagret. Sjekk nettet og prøv igjen.'); } };
+  return <Screen bg={C.white}>
+    <View style={{ gap: 28 }}>
+      <H>Innstillinger</H><Err>{err}</Err>
+      <View style={{ gap: 10 }}><T bold size={20}>Når skal {st.seniorName} senest svare?</T><Times value={st.deadline} onPick={(t) => act(() => api.setDeadline(t))} /><T size={17} color={C.soft}>Dere får varsel klokken {st.alertAt}.</T></View>
+      <View style={{ gap: 10 }}><T bold size={20}>Pause når {st.seniorName} er bortreist</T>
+        {st.pausedUntil ? <Btn label={`Pause til og med ${nice(st.pausedUntil)}. Start igjen`} onPress={() => act(() => api.setPause(null))} />
+          : <View style={{ flexDirection: 'row', gap: 10 }}>{[['I dag', 0], ['3 dager', 2], ['1 uke', 6]].map(([l, n]) => <View key={l} style={{ flex: 1 }}><Btn label={l} onPress={() => act(() => api.setPause(plusDays(st.day, n)))} /></View>)}</View>}
+        <T size={17} color={C.soft}>Dere får ingen varsler i pausen.</T></View>
+      <View style={{ gap: 10 }}><T bold size={20}>Hvem får varsel?</T><T>{st.family.join(', ')}</T>
+        {code ? <Card bg={C.sky}><T bold size={40} style={{ letterSpacing: 4 }}>{code.slice(0, 3)} {code.slice(3)}</T><T size={18}>Velg «Jeg har fått en kode av familien» på den andre telefonen. Koden gjelder i 15 minutter.</T></Card>
+          : <Btn label="Legg til en i familien" onPress={() => act(async () => setCode(await api.createCode('family')))} />}</View>
+      <NewPhone st={st} />
+      {sure ? <Btn kind="clear" label="Ja, koble meg fra og slett" onPress={() => act(async () => { await api.leave(); close(); })} /> : <Link label="Koble meg fra" onPress={() => setSure(true)} />}
+    </View>
+    <Btn big kind="dark" label="Ferdig" onPress={close} />
+  </Screen>;
+}
+function NewPhone({ st }) {
+  const [code, setCode] = useState(null); const [err, setErr] = useState(null);
+  const make = async () => { setErr(null); try { setCode(await api.createCode('senior')); } catch { setErr('Fikk ikke laget kode. Sjekk nettet.'); } };
+  useEffect(() => { if (st.status === 'ikke_koblet') make(); }, [st.status]);
+  if (!code && st.status !== 'ikke_koblet') return <Link label={`Har ${st.seniorName} fått ny telefon?`} onPress={make} />;
+  return <Card bg={C.sky} gap={10}><T bold size={20}>Koble til telefonen til {st.seniorName}</T>
+    {code ? <T bold size={42} style={{ letterSpacing: 4 }}>{code.slice(0, 3)} {code.slice(3)}</T> : null}
+    <T size={18}>Last ned Alt bra? på telefonen, velg «Jeg bor alene og skal svare» og skriv koden. Den gjelder i 15 minutter.</T><Err>{err}</Err>
+    <Link label="Lag ny kode" onPress={make} /></Card>;
+}
+
+export default function Family({ st, stale, refresh, notifOk }) {
+  const [settings, setSettings] = useState(false); const [msg, setMsg] = useState(''); const [sent, setSent] = useState(null);
+  if (settings) return <Settings st={st} refresh={refresh} close={() => setSettings(false)} />;
+  const call = (n) => Linking.openURL(`tel:${n.replace(/[^\d+]/g, '')}`);
+  const warn = <>{stale ? <Err>Ikke oppdatert siden klokken {stale}. Telefonen din har ikke kontakt.</Err> : null}
+    {!notifOk ? <Err>Varsler er slått av. Du får ikke beskjed hvis {st.seniorName} ikke svarer.</Err> : null}</>;
+
+  if (st.status === 'ikke_svart') return <Screen bg={C.alarm}>
+    <View style={{ gap: 20 }}>{stale || !notifOk ? <Card>{warn}</Card> : null}
+      <H size={44}>{st.seniorName} har ikke svart</H>
+      <T>Det kan være så enkelt som at telefonen ligger i et annet rom. Ring først.</T>
+      <Card gap={0}><Row a="Sist svar" b={st.lastAnswer ?? 'Ingen ennå'} /><Row a="Skulle svart før" b={`kl. ${st.deadline}`} /><Row a="Appen sist i bruk" b={st.phone?.seen ?? 'Ukjent'} /><Row last a="Batteri da" b={st.phone?.battery != null ? `Ca. ${st.phone.battery} %` : 'Ukjent'} /></Card>
+      <T bold size={19}>{st.handledBy ? (st.handledBy === st.me ? 'Du følger opp.' : `${st.handledBy} følger opp.`) : 'Ingen følger opp ennå.'}</T></View>
+    <View style={{ gap: 12 }}>
+      {st.seniorPhone ? <Btn big kind="dark" label={`Ring ${st.seniorName}`} onPress={() => call(st.seniorPhone)} /> : null}
+      {st.neighbourPhone ? <Btn label={`Ring ${st.neighbourName}`} onPress={() => call(st.neighbourPhone)} /> : null}
+      {!st.handledBy ? <Btn kind="clear" label="Jeg følger opp" onPress={async () => { try { await api.takeAlert(); } finally { refresh(); } }} /> : null}
+      <T size={18}>Ring 113 hvis du tror det er fare for liv. Appen varsler ikke nødetatene.</T></View>
+  </Screen>;
+
+  const [title, sub, bg] = {
+    ok: ['Alt bra', `Svarte klokken ${st.checkedAt}`, C.sun],
+    venter: ['Ikke svart ennå', `Fristen er klokken ${st.deadline}`, C.white],
+    paminnet: ['Ikke svart ennå', `Fristen gikk ut kl. ${st.deadline}. Dere får varsel kl. ${st.alertAt}.`, C.white],
+    pause: st.pausedUntil ? ['På pause', `Til og med ${nice(st.pausedUntil)}`, C.white] : ['Klar til i morgen', `Første svar ventes i morgen før kl. ${st.deadline}`, C.white],
+    ikke_koblet: ['Ikke koblet til', 'Dere får ingen varsler før telefonen er koblet til.', C.white],
+  }[st.status];
+  const send = async () => { setSent('venter'); try { await api.sendGreeting(msg); setMsg(''); setSent('ok'); refresh(); } catch { setSent('feil'); } };
+  return <Screen>
+    <View style={{ gap: 24 }}>{warn}
+      <Card bg={bg} gap={4}><T size={19}>{st.seniorName} i dag</T><H size={44}>{title}</H><T size={19}>{sub}</T></Card>
+      {st.status === 'ikke_koblet' ? <NewPhone st={st} /> : <>
+        <View style={{ gap: 10 }}><T bold size={20}>Siste sju dager</T>
+          <View style={{ flexDirection: 'row', gap: 5 }}>{st.days.map((d) => <View key={d.day} accessible accessibilityLabel={`${d.day}: ${d.at ? 'svarte ' + d.at : 'ikke svart'}`} style={{ flex: 1, backgroundColor: C.white, borderRadius: 14, paddingVertical: 10, alignItems: 'center' }}>
+            <T size={16} maxFontSizeMultiplier={1.2}>{DAYS[new Date(d.day + 'T12:00:00Z').getUTCDay()]}</T><T bold size={14} maxFontSizeMultiplier={1.1}>{d.at ?? '–'}</T></View>)}</View></View>
+        <View style={{ gap: 10 }}><Field label={`Hilsen til ${st.seniorName}`} placeholder="Skriv noe hyggelig" value={msg} onChangeText={(v) => { setMsg(v); setSent(null); }} maxLength={200} hint={sent === 'ok' ? 'Lagret. Vises etter neste svar.' : sent === 'feil' ? 'Ikke sendt. Prøv igjen.' : 'Vises når dagens svar er sendt.'} />
+          {msg.trim() ? <Btn kind="dark" busy={sent === 'venter'} label="Send hilsen" onPress={send} /> : null}</View></>}
+    </View>
+    <View style={{ gap: 12 }}>{st.seniorPhone ? <Btn label={`Ring ${st.seniorName}`} onPress={() => call(st.seniorPhone)} /> : null}<Btn label="Innstillinger" onPress={() => setSettings(true)} /></View>
+  </Screen>;
+}

@@ -1,0 +1,4 @@
+project_id = "scnizxmjlcqhovzrocis"
+
+[functions.send-varsler]
+verify_jwt = false

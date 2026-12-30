@@ -1,0 +1,73 @@
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs'; import assert from 'assert'; import { test, before } from 'node:test';
+const db = new PGlite();
+const L='00000000-0000-0000-0000-000000000001',B='00000000-0000-0000-0000-000000000002',A='00000000-0000-0000-0000-000000000003',X='00000000-0000-0000-0000-000000000009';
+const at = (t) => db.exec(`create or replace function private.app_now() returns timestamptz language sql stable as $$ select '${t}'::timestamptz $$`);
+async function as(u, sql, p=[]) {
+  await db.exec(`set test.uid='${u}'; set role authenticated`);
+  try { return (await db.query(sql,p)).rows[0]; } finally { await db.exec('reset role'); }
+}
+const srv = async (sql) => { await db.exec('set role service_role'); try { return (await db.query(sql)).rows; } finally { await db.exec('reset role'); } };
+const state = async (u) => (await as(u,'select get_state() s')).s;
+before(async () => {
+  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
+   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
+   grant usage on schema auth to authenticated;`);
+  await db.exec(fs.readFileSync(new URL('../supabase/migrations/0001_altbra.sql', import.meta.url),'utf8'));
+});
+test('hele flyten', async () => {
+  await at('2026-12-29 12:00+01');
+  await as(L,`select create_circle('Line','Mamma','10:00','99999999')`);
+  const code=(await as(L,`select create_code('senior') c`)).c; assert.match(code,/^\d{6}$/);
+  assert.equal((await as(B,`select join_with_code($1,'',false) r`,[code])).r,'mangler_samtykke');
+  assert.equal((await as(B,`select join_with_code($1,'',true) r`,[code])).r,'ok');
+  assert.equal((await as(X,`select join_with_code($1,'',true) r`,[code])).r,'feil_kode','koden kan bare brukes en gang');
+  const f=(await as(L,`select create_code('family') c`)).c;
+  assert.equal((await as(A,`select join_with_code($1,'Anders') r`,[f])).r,'ok');
+  await as(L,`select save_push_token('T-L')`); await as(A,`select save_push_token('T-A')`);
+  assert.equal((await state(L)).status,'pause','koblet til etter fristen: ingen falsk alarm samme dag');
+  assert.equal((await srv('select server_tick() n'))[0].n,0);
+  await db.exec('delete from outbox');
+  await at('2026-12-30 08:12+01');
+  assert.equal((await state(B)).status,'venter');
+  assert.equal((await as(B,`select check_in('2026-12-29',80) r`)).r,'feil_dag','gammelt svar teller ikke');
+  assert.equal((await as(B,`select check_in('2026-12-30',64) r`)).r,'ok');
+  const s=await state(L); assert.equal(s.status,'ok'); assert.equal(s.checkedAt,'08.12'); assert.equal(s.phone,null,'batteri skjult når hun har svart');
+  await at('2026-12-30 10:31+01'); assert.equal((await srv('select server_tick() n'))[0].n,0);
+});
+test('manglende svar varsler, gjentar og stopper', async () => {
+  await at('2026-12-31 10:05+01'); assert.equal((await state(L)).status,'paminnet'); assert.equal((await srv('select server_tick() n'))[0].n,0);
+  await at('2026-12-31 10:30+01'); assert.equal((await srv('select server_tick() n'))[0].n,1);
+  assert.equal((await srv('select server_tick() n'))[0].n,0,'ikke dobbelt');
+  let s=await state(L); assert.equal(s.status,'ikke_svart'); assert.equal(s.phone.battery,64); assert.equal((await state(B)).phone,undefined);
+  let q=await srv('select * from server_claim()'); assert.equal(q.length,2); assert.equal(q[0].title,'Mamma har ikke svart');
+  assert.equal((await srv('select * from server_claim()')).length,0,'ikke hentet to ganger samtidig');
+  await at('2026-12-31 10:32+01'); q=await srv('select * from server_claim()'); assert.equal(q.length,2,'prøver igjen når sending feiler');
+  await srv(`select server_sent(array[${q.map(r=>r.id)}]::bigint[])`);
+  await at('2026-12-31 11:01+01'); assert.equal((await srv('select server_tick() n'))[0].n,1,'purrer');
+  await as(A,'select take_alert()'); assert.equal((await state(L)).handledBy,'Anders');
+  await at('2026-12-31 11:40+01'); assert.equal((await srv('select server_tick() n'))[0].n,0,'stopper når noen følger opp');
+  await as(B,`select check_in('2026-12-31') r`);
+  assert.equal((await db.query(`select count(*)::int n from outbox where title='Mamma har svart'`)).rows[0].n,2);
+  assert.equal((await as(B,'select undo_check_in() r')).r,'ok'); assert.equal((await state(L)).status,'ikke_svart');
+});
+test('pause, sommertid og nyttår', async () => {
+  await as(L,`select set_pause('2027-01-02')`); await at('2027-01-02 12:00+01');
+  assert.equal((await srv('select server_tick() n'))[0].n,0); assert.equal((await state(L)).status,'pause');
+  await at('2027-01-03 10:31+01'); assert.equal((await srv('select server_tick() n'))[0].n,1);
+  await at('2027-03-28 10:29+02'); assert.equal((await srv('select server_tick() n'))[0].n,0);
+  await at('2027-03-28 10:31+02'); assert.equal((await srv('select server_tick() n'))[0].n,1);
+});
+test('tilgang er stengt', async () => {
+  await assert.rejects(as(X,'select * from circles')); await assert.rejects(as(X,'select server_tick()')); await assert.rejects(as(L,'select * from server_claim()'));
+  await assert.rejects(as(X,'select take_alert()')); await assert.rejects(as(L,`select check_in('2027-03-28')`));
+  assert.equal((await state(X)).role,null);
+  for(let i=0;i<4;i++) await as(X,`select join_with_code('000000','x') r`);
+  await at('2027-03-28 10:32+02');
+  for(let i=0;i<5;i++) await as(X,`select join_with_code('000000','x') r`);
+  assert.equal((await as(X,`select join_with_code('000000','x') r`)).r,'for_mange_forsok');
+});
+test('mamma kan koble fra', async () => {
+  await as(B,'select leave_circle()'); assert.equal((await state(L)).status,'ikke_koblet'); assert.equal((await state(B)).role,null);
+  assert.equal((await db.query('select count(*)::int n from checkins')).rows[0].n,0);
+});

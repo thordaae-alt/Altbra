@@ -1,0 +1,13 @@
+{
+  "cli": { "appVersionSource": "remote" },
+  "build": {
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://scnizxmjlcqhovzrocis.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_YNobdxVoW94Dbw_ZaI_iPw_ldHVHBge"
+      }
+    }
+  },
+  "submit": { "production": {} }
+}
