@@ -24,7 +24,7 @@ export const Legal = ({ s }) => <View style={{ flexDirection: 'row', flexWrap: '
   <Small label="Gjenopprett kjøp" onPress={s.restore} /><Small label="Vilkår" onPress={() => Linking.openURL(TERMS)} /><Small label="Personvern" onPress={() => Linking.openURL(PRIVACY)} /></View>;
 
 export default function Pay({ name, mode, stops, refresh, onLater }) {
-  const i = useSafeAreaInsets(); const s = useStore(refresh); const { p } = s; const trial = mode === 'start' && p?.trial;
+  const i = useSafeAreaInsets(); const s = useStore(refresh); const { p } = s; const trial = mode !== 'slutt' && p?.trial; // Apple avgjør om kontoen har prøvetid igjen
   const [title, text] = { start: [`Alt er klart for ${name}`, null], av: [`Varslene om ${name} er stoppet`, `Dere får ikke beskjed hvis ${name} ikke svarer. Alt annet er lagret.`], slutt: ['Abonnementet er avsluttet', `Varslene om ${name} stopper ${stops}.`] }[mode];
   return <ScrollView bounces={false} style={{ backgroundColor: C.sky }} contentContainerStyle={{ flexGrow: 1, paddingBottom: i.bottom + 16 }}>
     <View style={{ backgroundColor: mode === 'start' ? C.sun : C.alarm, paddingTop: i.top + 24 }}>
