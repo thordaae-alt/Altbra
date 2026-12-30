@@ -183,7 +183,7 @@ function Person({ st, stale, refresh, notifOk, onAll, onAdd, onLeft }) {
       {st.seniorPhone ? <Btn big kind="dark" label={`Ring ${st.seniorName}`} onPress={() => call(st.seniorPhone)} /> : <Btn big kind="dark" label="Legg inn telefonnummeret" onPress={() => setSettings('telefon')} />}
       {st.neighbourPhone ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         <View style={{ flexGrow: 1, flexBasis: 130 }}><Btn label={`Ring ${st.neighbourName}`} onPress={() => call(st.neighbourPhone)} /></View>
-        <View style={{ flexGrow: 1, flexBasis: 130 }}><Btn label={`SMS til ${st.neighbourName}`} onPress={() => sms(st.neighbourPhone, `Hei, ${st.neighbourName}! ${st.ownName} har ikke svart i Alt bra-appen i dag. Har du mulighet til å stikke innom og se om alt er bra? Hilsen ${st.me}`)} /></View></View> : null}
+        <View style={{ flexGrow: 1, flexBasis: 130 }}><Btn label="Send SMS" a11y={`Send SMS til ${st.neighbourName}`} onPress={() => sms(st.neighbourPhone, `Hei, ${st.neighbourName}! ${st.ownName} har ikke svart i Alt bra-appen i dag. Har du mulighet til å stikke innom og se om alt er bra? Hilsen ${st.me}`)} /></View></View> : null}
       {!st.handledBy ? <Btn label="Jeg følger opp" onPress={async () => { try { await api.takeAlert(); } finally { refresh(); } }} /> : null}
       <Link label={`Er ${st.seniorName} bortreist? Sett på pause`} onPress={() => setSettings('pause')} />
       <T size={18}>Ring 113 hvis du tror det er fare for liv. Appen varsler ikke nødetatene.</T></View>

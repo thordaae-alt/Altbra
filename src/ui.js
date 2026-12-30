@@ -16,9 +16,9 @@ export function Screen({ bg = C.sky, children, center }) {
   return <ScrollView style={{ backgroundColor: bg }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag"
     contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', alignItems: center ? 'center' : 'stretch', gap: 28, paddingHorizontal: 24, paddingTop: i.top + 28, paddingBottom: i.bottom + 24, width: '100%', maxWidth: 560, alignSelf: 'center' }}>{children}</ScrollView>;
 }
-export function Btn({ label, onPress, kind = 'light', busy, big, disabled }) {
+export function Btn({ label, a11y, onPress, kind = 'light', busy, big, disabled }) {
   const k = { light: [C.white, C.ink, C.ink], dark: [C.deep, C.white, C.deep], sun: [C.sun, C.ink, C.sun], clear: ['transparent', C.ink, C.ink] }[kind];
-  return <Pressable accessibilityRole="button" accessibilityState={{ busy: !!busy, disabled: !!disabled }} disabled={busy || disabled} onPress={onPress}
+  return <Pressable accessibilityRole="button" accessibilityLabel={a11y} accessibilityState={{ busy: !!busy, disabled: !!disabled }} disabled={busy || disabled} onPress={onPress}
     style={({ pressed }) => [s.btn, { minHeight: big ? 72 : 60, backgroundColor: k[0], borderColor: k[2], opacity: pressed || disabled ? 0.6 : 1 }]}>
     {busy ? <ActivityIndicator color={k[1]} /> : <T bold center size={big ? 23 : 20} color={k[1]}>{label}</T>}
   </Pressable>;
