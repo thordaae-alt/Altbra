@@ -11,7 +11,8 @@ import Start from './Start';
 import { manage, SKU } from './shop';
 import Calendar, { longDate, plusDays } from './Calendar';
 import { Btn, C, Card, Check, Err, Field, H, Link, Screen, T } from './ui';
-import Times from './Times';
+import Page, { Group, Item, Line } from './Page';
+import Times, { TimeIcon } from './Times';
 
 const DAYS = ['sø', 'ma', 'ti', 'on', 'to', 'fr', 'lø'];
 const Row = ({ a, b, last }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: C.line }}><T size={18}>{a}</T><T bold size={18}>{b}</T></View>;
@@ -32,7 +33,7 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
     pause: [`Pause når ${name} er bortreist`, <Pause st={st} act={act} />],
     navn: ['Navn', <Names st={st} act={act} done={back} />],
     telefon: ['Telefonnumre', <Phones st={st} act={act} done={back} />],
-    familie: ['Hvem får varsel?', <><Card bg={C.sky} gap={4}>{st.family.map((n, i) => <T key={i} bold size={21}>{n}</T>)}</Card>
+    familie: ['Hvem får varsel?', <><View>{st.family.map((n, i) => <Item key={i} icon="navn" label={n} value={i === st.family.indexOf(st.me) ? 'Deg' : null} right={<View />} last={i === st.family.length - 1} />)}</View>
       {code ? <Card bg={C.sky}><T bold size={40} style={{ letterSpacing: 4 }}>{code.slice(0, 3)} {code.slice(3)}</T><T size={18}>Velg «Bli med i en familie som er i gang» på den andre telefonen. Koden gjelder i 15 minutter.</T></Card>
         : <Btn label="Legg til en i familien" onPress={() => act(async () => setCode(await api.createCode('family')))} />}</>],
     sms: ['SMS til søsken og naboer', <SmsContacts st={st} act={act} />],
@@ -45,44 +46,41 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
       <T>Hver av dem får sine egne tider og pårørende. Den ene siden av familien ser ikke den andre.</T>
       {st.pay?.on && st.pay.owner && !st.pay.flere ? <Unlock refresh={refresh} /> : <Btn kind="sun" label="Legg til en til" onPress={() => onAdd('familie')} />}<Btn label="Jeg har fått en kode av familien" onPress={() => onAdd('kode')} /></>],
   };
-  if (page) return <Screen key={page} bg={C.white}>
-    <View style={{ gap: 20 }}><H size={34}>{pages[page][0]}</H><Err>{err}</Err>{pages[page][1]}</View>
-    <Btn big kind="dark" label={page === 'slutt' ? 'Nei, fortsett' : 'Tilbake'} onPress={back} />
-  </Screen>;
-  const pause = !st.pausedUntil ? 'Ingen' : st.pausedFrom === st.pausedUntil ? short(st.pausedFrom) : `${short(st.pausedFrom)} til ${short(st.pausedUntil)}`;
-  return <Screen>
-    <View style={{ gap: 24 }}>
-      <H>Innstillinger</H><Err>{err}</Err>
-      <Menu>
-        <Item label="Tidspunkter" value={`${times.morning} til ${times.alert}`} onPress={() => setPage('tider')} />
-        <Item label="Pause" value={pause} onPress={() => setPage('pause')} last />
-      </Menu>
-      <Menu>
-        <Item label="Navn" value={st.seniorName === st.ownName ? st.ownName : `${st.ownName}, ${st.seniorName}`} onPress={() => setPage('navn')} />
-        <Item label="Telefonnumre" value={st.seniorPhone ? '' : 'Mangler'} onPress={() => setPage('telefon')} />
-        <Item label="Hvem får varsel?" value={st.family.length === 1 ? 'Bare du' : `${st.family.length} personer`} onPress={() => setPage('familie')} last={!st.smsReady} />
-        {st.smsReady ? <Item label="SMS til andre" value={st.smsContacts.length ? String(st.smsContacts.length) : 'Ingen'} onPress={() => setPage('sms')} last /> : null}
-      </Menu>
-      <View style={{ gap: 8 }}><Menu>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 64, paddingVertical: 10 }}><T bold size={19} style={{ flex: 1 }}>Vis «Kan noen ringe meg?»</T>
-          <Switch accessibilityLabel="Vis knappen Kan noen ringe meg" value={callBtn} trackColor={{ true: C.deep, false: '#6B828B' }} thumbColor={C.white} activeThumbColor={C.white}
-            onValueChange={async (v) => { setCallBtn(v); if (!await act(() => api.setCallButton(v))) setCallBtn(!v); }} /></View></Menu>
-        <T size={17} color={C.soft} style={{ paddingHorizontal: 18 }}>En ekstra knapp hos {name}. Det er enklest uten.</T></View>
-      <Menu>
-        <Item label={`Har ${name} fått ny telefon?`} onPress={() => setPage('ny')} />
-        {st.pay?.on ? <Item label="Abonnement" value={!st.pay.covered ? 'Ikke aktivt' : st.pay.ended ? 'Avsluttet' : st.pay.mine ? 'Aktivt' : 'Betalt av familien'} onPress={() => setPage('abonnement')} /> : null}
-        <Item label="Følg flere" onPress={() => setPage('flere')} />
-        <Item label="Koble meg fra" onPress={() => setPage('slutt')} last />
-      </Menu>
-    </View>
-    <Btn big kind="dark" label="Ferdig" onPress={done} />
-  </Screen>;
+  if (page) return <Page key={page} title={pages[page][0]} back="Innstillinger" onBack={back} tone={page === 'slutt' ? C.alarm : C.sun}
+    foot={page === 'slutt' ? <Btn big kind="dark" label="Nei, fortsett" onPress={back} /> : page === 'tider' ? <Btn big kind="dark" label="Ferdig" onPress={back} /> : null}>
+    {err ? <Err>{err}</Err> : null}{pages[page][1]}</Page>;
+  const pause = !st.pausedUntil ? 'Ingen pause' : st.pausedFrom === st.pausedUntil ? longDate(st.pausedFrom) : `${short(st.pausedFrom)} til ${short(st.pausedUntil)}`;
+  const others = st.family.filter((n, i) => i !== st.family.indexOf(st.me)); const numbers = [st.seniorPhone && name, st.neighbourPhone && st.neighbourName].filter(Boolean);
+  return <Page title="Innstillinger" back="Tilbake" onBack={done} band={<Day times={times} name={name} onPress={() => setPage('tider')} />}>
+    {err ? <Err>{err}</Err> : null}
+    <Group title={name}>
+      <Item icon="pause" label="Pause" value={pause} onPress={() => setPage('pause')} />
+      <Item icon="navn" label="Navn" value={name === st.ownName ? name : `${st.ownName}, dere sier ${name}`} onPress={() => setPage('navn')} />
+      <Item icon="telefon" label="Telefonnumre" value={and(numbers) || 'Ikke lagt inn'} onPress={() => setPage('telefon')} />
+      <Item icon="ny" label="Ny telefon" value={`Når ${name} har byttet telefon`} onPress={() => setPage('ny')} />
+      <Item icon="ring" last label="«Kan noen ringe meg?»" value={`En ekstra knapp hos ${name}`} right={<Switch accessibilityLabel="Vis knappen Kan noen ringe meg" value={callBtn} trackColor={{ true: C.deep, false: '#6B828B' }} thumbColor={C.white} activeThumbColor={C.white}
+        onValueChange={async (v) => { setCallBtn(v); if (!await act(() => api.setCallButton(v))) setCallBtn(!v); }} />} />
+    </Group>
+    <Group title="Familien">
+      <Item icon="varsel" label="Hvem får varsel?" value={!others.length ? 'Bare du' : others.length < 3 ? `Du${others.length > 1 ? ', ' : ' og '}${and(others)}` : `Du og ${others.length} andre`} onPress={() => setPage('familie')} />
+      {st.smsReady ? <Item icon="sms" label="SMS til andre" value={and(st.smsContacts.map((x) => x.name)) || 'Ingen lagt til'} onPress={() => setPage('sms')} /> : null}
+      {st.pay?.on ? <Item icon="kort" label="Abonnement" value={payText(st.pay)} onPress={() => setPage('abonnement')} /> : null}
+      <Item icon="flere" last label="Følg flere" value="Legg til for eksempel farmor" onPress={() => setPage('flere')} />
+    </Group>
+    <Link label="Koble meg fra" onPress={() => setPage('slutt')} />
+  </Page>;
 }
-const Menu = ({ children }) => <View style={{ backgroundColor: C.white, borderRadius: 22, paddingHorizontal: 18 }}>{children}</View>;
-const Item = ({ label, value, onPress, last }) => <Pressable accessibilityRole="button" accessibilityLabel={value ? `${label}: ${value}` : label} onPress={onPress}
-  style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.55 : 1 })}>
-  <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}><T bold size={19}>{label}</T>{value ? <T size={18} color={C.soft}>{value}</T> : null}</View>
-  <Svg width={12} height={20} viewBox="0 0 12 20"><Path d="M2 2 L10 10 L2 18" fill="none" stroke={C.soft} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /></Svg></Pressable>;
+const date = (iso) => longDate(iso).replace(/^\S+ /, ''); // uten ukedag
+const and = (a) => a.length > 1 ? `${a.slice(0, -1).join(', ')} og ${a.at(-1)}` : a[0] ?? '';
+const payText = (p) => !p.covered ? 'Ikke startet' : p.ended ? 'Avsluttet' : p.until && p.trial ? `Gratis til ${date(p.until)}` : p.mine ? 'Du betaler for familien' : 'Betalt av en annen i familien';
+// Dagen slik familien har satt den opp. Det viktigste i innstillingene, så det står øverst og viser tidene direkte.
+const Day = ({ times, name, onPress }) => <Pressable accessibilityRole="button" accessibilityLabel={`Tidspunkter. Spørsmål klokken ${times.morning}, påminnelse klokken ${times.deadline}, varsel til dere klokken ${times.alert}. Trykk for å endre`} onPress={onPress} style={({ pressed }) => ({ paddingTop: 12, gap: 8, opacity: pressed ? 0.6 : 1 })}>
+  <View style={{ flexDirection: 'row' }}>
+    <View style={{ position: 'absolute', left: '16%', right: '16%', top: 19, height: 3, backgroundColor: C.ink }} />
+    {[['morning', `${name} får spørsmålet`], ['deadline', 'Påminnelse'], ['alert', 'Dere får varsel']].map(([k, text]) => <View key={k} style={{ flex: 1, alignItems: 'center', gap: 4, paddingHorizontal: 3 }}>
+      <View style={{ borderRadius: 24, borderWidth: 3, borderColor: C.ink }}><TimeIcon k={k} bg={C.white} /></View>
+      <T bold size={26} center maxFontSizeMultiplier={1.25}>{times[k]}</T><T size={16} center maxFontSizeMultiplier={1.3} style={{ lineHeight: 20 }}>{text}</T></View>)}</View>
+  <T bold size={18} center style={{ textDecorationLine: 'underline', paddingVertical: 6 }}>Endre tidene</T></Pressable>;
 function Unlock({ refresh }) {
   const s = useStore(refresh);
   return <View style={{ gap: 8 }}><Err>{s.err}</Err>
@@ -90,13 +88,22 @@ function Unlock({ refresh }) {
     <T size={17} color={C.soft}>Du betaler én gang. Etterpå kan du legge til opptil åtte personer, og abonnementet dekker alle.</T><Legal s={s} /></View>;
 }
 function Subscription({ st, refresh }) {
-  const s = useStore(refresh); const { mine, covered, ended } = st.pay; const live = covered && !ended;
+  const s = useStore(refresh); const { mine, covered, ended, until, trial, renews, yearly, stops } = st.pay;
+  const price = yearly ? s.p?.year && `${s.p.year} i året` : s.p?.month && `${s.p.month} i måneden`;
   // Ingen har betalt, eller det er helt slutt. Da kan man starte herfra.
-  if (!covered) return <View style={{ gap: 14 }}><T>{`Ingen i familien har et aktivt abonnement. Dere får ikke beskjed hvis ${st.seniorName} ikke svarer.`}</T>
-    {s.p?.month ? <><Btn big kind="dark" busy={s.busy === SKU.month} disabled={!!s.busy} label={s.p.trial ? 'Prøv gratis i 14 dager' : 'Start abonnementet'} onPress={() => s.buy(SKU.month)} />
-      <T size={17} color={C.soft}>{s.p.trial ? 'Deretter' : 'Det koster'} {s.p.month} i måneden for hele familien. Fornyes til du sier opp i App Store.</T></> : <Btn big kind="dark" busy={!s.err && !s.p} label="Prøv igjen" onPress={s.load} />}<Err>{s.err}</Err><Legal s={s} /></View>;
-  return <View style={{ gap: 14 }}><T>{live ? mine ? 'Du betaler for hele familien.' : 'En annen i familien betaler. Du bruker appen gratis.' : 'Abonnementet er avsluttet.'}</T>
-    {mine || !live ? <Btn label="Endre eller si opp i App Store" onPress={() => manage().catch(() => {})} /> : null}<Err>{s.err}</Err><Legal s={s} /></View>;
+  if (!covered) return <><T bold size={28}>{s.p?.trial ? 'Prøv gratis i 14 dager' : 'Ikke startet'}</T>
+    <T>{`Dere får ikke beskjed hvis ${st.seniorName} ikke svarer før abonnementet er i gang.`}</T>
+    {s.p?.month ? <View><Line a={s.p.trial ? 'Pris etter prøvetiden' : 'Pris'} b={`${s.p.month} i måneden`} /><Line a="Gjelder" b="Hele familien" last /></View> : null}
+    {s.p?.month ? <Btn big kind="dark" busy={s.busy === SKU.month} disabled={!!s.busy} label={s.p.trial ? 'Start gratis' : 'Start abonnementet'} onPress={() => s.buy(SKU.month)} /> : <Btn big kind="dark" busy={!s.err && !s.p} label="Prøv igjen" onPress={s.load} />}
+    <Err>{s.err}</Err><T size={17} color={C.soft}>Fornyes til du sier opp i App Store.</T><Legal s={s} /></>;
+  return <><T bold size={28}>{ended ? 'Avsluttet' : trial && until ? `Gratis til ${date(until)}` : 'Abonnementet er i gang'}</T>
+    {ended ? <T>{`Varslene om ${st.seniorName} stopper ${longDate(stops)}.`}</T> : null}
+    <View>
+      <Line a="Betales av" b={mine ? 'Deg' : 'En annen i familien'} />
+      {mine && price ? <Line a={trial ? 'Pris etterpå' : 'Pris'} b={price} /> : null}
+      {mine && until && !ended ? <Line a={!renews ? 'Avsluttes' : trial ? 'Første betaling' : 'Fornyes'} b={date(until)} /> : null}
+      <Line a="Gjelder" b={and(st.family.map((n) => n === st.me ? 'deg' : n)).replace(/^deg/, 'Deg')} last /></View>
+    {mine || ended ? <Btn label="Endre eller si opp" onPress={() => manage().catch(() => {})} /> : <T size={17} color={C.soft}>Du bruker appen gratis.</T>}<Err>{s.err}</Err><Legal s={s} /></>;
 }
 function Names({ st, act, done }) {
   const [own, setOwn] = useState(st.ownName); const [label, setLabel] = useState(st.seniorName); const [greet, setGreet] = useState(st.greetLabel);
