@@ -14,7 +14,7 @@ Databasen, varslingen og minuttjobben er satt opp. Anonym innlogging må være s
 ## Bygge til iPhone
 GitHub → Actions → «Bygg iPhone-app» → Run workflow. Appen havner i TestFlight. Mac trengs ikke.
 
-GitHub-hemmeligheter: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`.
+GitHub-hemmelighet: `ASC_KEY` (innholdet i .p8-filen). Team ID, Issuer ID og Key ID står i `ios.yml`.
 Supabase-hemmeligheter (bare i prosjektet Altbra): `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_KEY`.
 
 ## Test

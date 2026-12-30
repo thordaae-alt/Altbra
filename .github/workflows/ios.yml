@@ -35,9 +35,9 @@ jobs:
       - name: Signer og send til TestFlight
         if: env.HAR_NOKKEL == 'true'
         env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          TEAM: UB94H9VFX3 # Vokstfra AS, ikke hemmelig
           KID: ${{ secrets.ASC_KEY_ID }}
-          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          ISS: a666d15c-499d-4a66-b67c-5ad7053414be # ikke hemmelig
           ASC_KEY: ${{ secrets.ASC_KEY }}
         run: |
           printf '%s\n' "$ASC_KEY" | tr -d '\r' > "$RUNNER_TEMP/asc.p8"
