@@ -10,21 +10,23 @@ const MSG = {
   feil_kode: 'Koden stemmer ikke, eller den er for gammel. Be om en ny.',
   for_mange_forsok: 'For mange forsøk. Vent et kvarter og prøv igjen.',
   allerede_koblet: 'Denne telefonen er allerede koblet til.',
+  for_mange: 'Du kan følge åtte personer. Koble deg fra en først.',
   nett: 'Fikk ikke kontakt. Sjekk nettet og prøv igjen.',
 };
 
-export default function Start({ onDone }) {
-  const [step, setStep] = useState('velg');
-  const [f, setF] = useState({ me: '', own: '', senior: '', phone: '', nName: '', nPhone: '', times: { morning: '08.00', deadline: '10.00', alert: '10.30' }, code: '' });
+// first og onCancel brukes når en pårørende legger til enda en person.
+export default function Start({ onDone, first = 'velg', me = '', onCancel }) {
+  const [step, setStep] = useState(first);
+  const [f, setF] = useState({ me, own: '', senior: '', phone: '', nName: '', nPhone: '', times: { morning: '08.00', deadline: '10.00', alert: '10.30' }, code: '' });
   const [err, setErr] = useState(null); const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const go = (s) => { setErr(null); setStep(s); };
   const run = async (fn) => {
     setBusy(true); setErr(null);
-    try { const r = await fn(); if (r && r !== 'ok') setErr(MSG[r] ?? MSG.nett); else await onDone(); } catch { setErr(MSG.nett); }
+    try { const r = await fn(); if (r && r !== 'ok') setErr(MSG[r] ?? MSG.nett); else await onDone(); } catch (e) { setErr(MSG[e?.message] ?? MSG.nett); }
     setBusy(false);
   };
-  const back = <Link label="Tilbake" onPress={() => go('velg')} />;
+  const back = <Link label="Tilbake" onPress={() => onCancel ? onCancel() : go('velg')} />;
 
   if (step === 'velg') return <Welcome go={go} />;
 

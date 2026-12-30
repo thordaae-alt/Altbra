@@ -30,18 +30,27 @@ function createLive() {
     const { error } = await signing;
     if (error) throw error;
   };
+  // Hvem det gjelder når man følger flere. Databasen sjekker at man faktisk er pårørende til den personen.
+  let circle = null;
   const call = async (fn, args) => {
     await session();
-    const { data, error } = await db.rpc(fn, args);
+    const q = db.rpc(fn, args); if (circle) q.setHeader('x-circle', circle);
+    const { data, error } = await q;
     if (error) throw error;
     return data;
   };
   return {
     today,
+    setCircle: (id) => { circle = id; },
+    circle: () => circle,
     getState: () => call('get_state'),
-    createCircle: (f) => call('create_circle', { p_my_name: f.me, p_own_name: f.own, p_senior_name: f.senior, p_greet_label: !!f.greetLabel, ...times(f.times), p_senior_phone: f.phone, p_neighbour_name: f.nName, p_neighbour_phone: f.nPhone }),
+    createCircle: async (f) => { circle = await call('create_circle', { p_my_name: f.me, p_own_name: f.own, p_senior_name: f.senior, p_greet_label: !!f.greetLabel, ...times(f.times), p_senior_phone: f.phone, p_neighbour_name: f.nName, p_neighbour_phone: f.nPhone }); return 'ok'; },
     createCode: (role) => call('create_code', { p_role: role }),
-    join: (code, name, consent) => call('join_with_code', { p_code: code, p_name: name, p_consent: consent }),
+    join: async (code, name, consent) => {
+      const r = await call('join_with_code', { p_code: code, p_name: name, p_consent: consent });
+      if (r === 'ok' && !consent) { const s = await call('get_state').catch(() => null); circle = s?.people?.at(-1)?.id ?? circle; }
+      return r;
+    },
     checkIn: (day, battery) => call('check_in', { p_day: day, p_battery: battery }),
     undo: () => call('undo_check_in'),
     heartbeat: (battery) => call('heartbeat', { p_battery: battery }),

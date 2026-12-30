@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { api, DEMO } from './api';
 import NameChoice from './NameChoice';
+import Overview from './Overview';
 import Scene from './Scene';
+import Start from './Start';
 import Calendar, { longDate, plusDays } from './Calendar';
 import { Btn, C, Card, Check, Err, Field, H, Link, Screen, T } from './ui';
 import Times from './Times';
@@ -12,7 +14,7 @@ import Times from './Times';
 const DAYS = ['sø', 'ma', 'ti', 'on', 'to', 'fr', 'lø'];
 const Row = ({ a, b, last }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: C.line }}><T size={18}>{a}</T><T bold size={18}>{b}</T></View>;
 
-function Settings({ st, refresh, close, first }) {
+function Settings({ st, refresh, close, first, onAdd, onLeft }) {
   const [code, setCode] = useState(null); const [err, setErr] = useState(null); const [page, setPage] = useState(first ?? null);
   const [callBtn, setCallBtn] = useState(st.callButton); const [times, setTimes] = useState(st.times); const wait = useRef(null); const latest = useRef(null);
   // Lagres når man har sluttet å trykke, og alltid når siden lukkes.
@@ -34,7 +36,10 @@ function Settings({ st, refresh, close, first }) {
     sms: ['SMS til søsken og naboer', <SmsContacts st={st} act={act} />],
     ny: [`Ny telefon til ${name}`, <NewPhone st={st} auto />],
     slutt: ['Vil du koble deg fra?', <><T>{st.family.length > 1 ? `Du får ikke lenger beskjed hvis ${name} ikke svarer. De andre fortsetter som før.` : `Du er den eneste som får varsel. Alt slettes, og ingen får beskjed hvis ${name} ikke svarer.`}</T>
-      <Btn label="Ja, koble meg fra" onPress={() => act(async () => { await api.leave(); close(); })} /></>],
+      <Btn label="Ja, koble meg fra" onPress={() => act(async () => { await api.leave(); api.setCircle(null); onLeft(); })} /></>],
+    flere: ['Følg flere', <><T>Har du for eksempel både mormor og farmor? Du kan følge begge.</T>
+      <T>Hver av dem får sine egne tider og pårørende. Den ene siden av familien ser ikke den andre.</T>
+      <Btn kind="sun" label="Legg til en til" onPress={() => onAdd('familie')} /><Btn label="Jeg har fått en kode av familien" onPress={() => onAdd('kode')} /></>],
   };
   if (page) return <Screen key={page} bg={C.white}>
     <View style={{ gap: 20 }}><H size={34}>{pages[page][0]}</H><Err>{err}</Err>{pages[page][1]}</View>
@@ -61,6 +66,7 @@ function Settings({ st, refresh, close, first }) {
         <T size={17} color={C.soft} style={{ paddingHorizontal: 18 }}>En ekstra knapp hos {name}. Det er enklest uten.</T></View>
       <Menu>
         <Item label={`Har ${name} fått ny telefon?`} onPress={() => setPage('ny')} />
+        <Item label="Følg flere" onPress={() => setPage('flere')} />
         <Item label="Koble meg fra" onPress={() => setPage('slutt')} last />
       </Menu>
     </View>
@@ -126,9 +132,22 @@ function NewPhone({ st, auto }) {
     <Link label="Lag ny kode" onPress={make} /></Card>;
 }
 
-export default function Family({ st, stale, refresh, notifOk }) {
+export default function Family({ st, stale, refresh, settle, select, notifOk }) {
+  const [view, setView] = useState(null); const [adding, setAdding] = useState(null);
+  const many = st.people?.length > 1;
+  if (adding) return <Start key={adding} first={adding} me={st.me} onCancel={() => setAdding(null)} onDone={async () => { await settle(); setView(api.circle()); setAdding(null); }} />;
+  if (many && !view) return <Overview people={st.people} onOpen={(id) => { setView(id); select(id); }}
+    warn={<>{stale ? <Err>{stale === 'nei' ? 'Får ikke oppdatert.' : `Ikke oppdatert siden klokken ${stale}.`} Telefonen din har ikke kontakt.</Err> : null}{!notifOk ? <Err>Varsler er slått av. Du får ikke beskjed hvis noen ikke svarer.</Err> : null}</>} />;
+  // Vis aldri den ene personens tall mens den andre hentes.
+  if (many && view !== st.circleId) return <Screen><View style={{ gap: 20 }}><H>{stale ? 'Får ikke kontakt' : 'Henter'}</H><T>{stale ? 'Sjekk nettet og prøv igjen.' : 'Et øyeblikk.'}</T></View><Btn big label="Tilbake til alle" onPress={() => setView(null)} /></Screen>;
+  return <Person key={st.circleId} st={st} stale={stale} refresh={refresh} notifOk={notifOk} onAll={many ? () => setView(null) : null} onAdd={setAdding} onLeft={async () => { await settle(); setView(null); }} />;
+}
+const All = ({ onPress, bg = C.white }) => <Pressable accessibilityRole="button" accessibilityLabel="Tilbake til alle" onPress={onPress} style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, paddingHorizontal: 14, borderRadius: 24, backgroundColor: bg, opacity: pressed ? 0.6 : 1 })}>
+  <Svg width={10} height={17} viewBox="0 0 12 20"><Path d="M10 2 L2 10 L10 18" fill="none" stroke={C.ink} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" /></Svg><T bold size={17}>Alle</T></Pressable>;
+
+function Person({ st, stale, refresh, notifOk, onAll, onAdd, onLeft }) {
   const [settings, setSettings] = useState(null); const [sel, setSel] = useState(null); const inset = useSafeAreaInsets(); const [msg, setMsg] = useState(''); const [sent, setSent] = useState(null);
-  if (settings) return <Settings st={st} refresh={refresh} first={settings === 'meny' ? null : settings} close={() => setSettings(null)} />;
+  if (settings) return <Settings st={st} refresh={refresh} first={settings === 'meny' ? null : settings} close={() => setSettings(null)} onAdd={onAdd} onLeft={onLeft} />;
   // Åpner Meldinger med ferdig tekst. Den sendes fra egen telefon, og først når man trykker på send.
   const sms = (n, text) => DEMO ? null : Linking.openURL(`sms:${n.replace(/[^\d+]/g, '')}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(text)}`);
   const call = (n) => DEMO ? null : Linking.openURL(`tel:${n.replace(/[^\d+]/g, '')}`);
@@ -136,7 +155,7 @@ export default function Family({ st, stale, refresh, notifOk }) {
     {!notifOk ? <Err>Varsler er slått av. Du får ikke beskjed hvis {st.seniorName} ikke svarer.</Err> : null}</>;
 
   if (st.status === 'ikke_svart') return <Screen bg={C.alarm}>
-    <View style={{ gap: 20 }}>{stale || !notifOk ? <Card>{warn}</Card> : null}
+    <View style={{ gap: 20 }}>{onAll ? <All onPress={onAll} /> : null}{stale || !notifOk ? <Card>{warn}</Card> : null}
       <H size={44}>{st.seniorName} har ikke svart</H>
       <T>Det kan være så enkelt som at telefonen ligger i et annet rom. Ring først.</T>
       <Card gap={0}><Row a="Sist svar" b={st.lastAnswer ?? 'Ingen ennå'} /><Row a="Skulle svart før" b={`kl. ${st.deadline}`} /><Row a="Appen sist i bruk" b={st.phone?.seen ?? 'Ukjent'} /><Row last a="Batteri da" b={st.phone?.battery != null ? `Ca. ${st.phone.battery} %` : 'Ukjent'} /></Card>
@@ -164,9 +183,10 @@ export default function Family({ st, stale, refresh, notifOk }) {
   return <ScrollView bounces={false} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" style={{ backgroundColor: C.sky }} contentContainerStyle={{ flexGrow: 1, paddingBottom: inset.bottom + 24 }}>
     <View style={{ backgroundColor: ok ? C.sun : C.white, paddingTop: inset.top + 16 }}>
       <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24 }}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><T bold size={21}>{st.seniorName} i dag</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>{onAll ? <All onPress={onAll} bg={ok ? C.white : C.sky} /> : <T bold size={21}>{st.seniorName} i dag</T>}
           <Pressable accessibilityRole="button" onPress={() => setSettings('meny')} style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 24, backgroundColor: ok ? C.white : C.sky, opacity: pressed ? 0.6 : 1 })}><T bold size={17}>Innstillinger</T></Pressable></View>
-        <H size={50} accessibilityLiveRegion="polite" style={{ marginTop: 14 }}>{title}</H><T size={20}>{sub}</T></View>
+        {onAll ? <T bold size={21} style={{ marginTop: 14 }}>{st.seniorName} i dag</T> : null}
+        <H size={50} accessibilityLiveRegion="polite" style={{ marginTop: onAll ? 2 : 14 }}>{title}</H><T size={20}>{sub}</T></View>
       <Scene answered={ok} hill={ok ? undefined : '#E3E9EB'} /></View>
     <View style={{ flexGrow: 1, justifyContent: 'space-between', gap: 24, paddingHorizontal: 20, paddingTop: 4, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
       <View style={{ gap: 16 }}>{warn}

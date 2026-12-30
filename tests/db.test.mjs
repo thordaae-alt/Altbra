@@ -13,7 +13,7 @@ before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon', '0009_flere']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
@@ -122,4 +122,34 @@ test('SMS til dem uten appen', async () => {
 test('mamma kan koble fra', async () => {
   await as(B,'select leave_circle()'); assert.equal((await state(L)).status,'ikke_koblet'); assert.equal((await state(B)).role,null);
   assert.equal((await db.query('select count(*)::int n from checkins')).rows[0].n,0);
+});
+test('en pårørende kan følge både mormor og farmor', async () => {
+  const id=(n)=>`00000000-0000-0000-0000-0000000000a${n}`, P=id(1),M=id(2),G=id(3),O=id(4);
+  const on = async (c, u, sql, p) => { await db.exec(`set request.headers='${JSON.stringify({ 'x-circle': c })}'`); try { return await as(u, sql, p); } finally { await db.exec(`set request.headers=''`); } };
+  await at('2027-05-03 12:00+02'); const m=(await as(P,`select create_circle('Per','Inger','Mormor','08:00','10:00','10:30') c`)).c;
+  await at('2027-05-03 12:01+02'); const g=(await as(P,`select create_circle('Per','Astrid','Farmor','07:00','09:00','09:30') c`)).c;
+  await assert.rejects(as(P,`select create_code('senior')`),/velg_person/);
+  for (const [c,u] of [[m,M],[g,G]]) assert.equal((await as(u,`select join_with_code($1,'',true) r`,[(await on(c,P,`select create_code('senior') c`)).c])).r,'ok');
+  await as(P,`select save_push_token('T-P')`);
+  // Tone følger bare farmor, og skal aldri se eller røre mormor
+  const k=(await on(g,P,`select create_code('family') c`)).c; assert.equal((await as(O,`select join_with_code($1,'Tone') r`,[k])).r,'ok');
+  assert.deepEqual((await state(O)).people.map(x=>x.name),['Farmor']);
+  await assert.rejects(on(m,O,`select set_pause('2027-05-04','2027-05-05')`),/ikke_tilgang/); assert.equal((await on(m,O,'select get_state() s')).s.seniorName,'Farmor');
+  assert.equal((await as(P,`select join_with_code($1,'x') r`,[(await as(O,`select create_code('family') c`)).c])).r,'allerede_koblet');
+  // Endringer treffer bare den som er valgt
+  await on(g,P,`select set_names('Astrid','Farmor',true)`); await on(g,P,`select send_greeting('Hei')`); await on(m,P,`select set_pause('2027-05-10','2027-05-11')`);
+  const sm=(await on(m,P,'select get_state() s')).s, sg=(await on(g,P,'select get_state() s')).s;
+  assert.equal(sm.seniorName,'Mormor'); assert.equal(sm.greeting,null); assert.equal(sm.pausedFrom,'2027-05-10'); assert.equal(sg.pausedFrom,null); assert.equal(sg.greeting,'Hei'); assert.equal(sg.greetingFrom,'Per'); assert.equal(sg.circleId,g);
+  assert.equal((await state(M)).seniorName,'Inger'); assert.equal((await state(G)).seniorName,'Farmor'); assert.equal((await state(M)).people,undefined);
+  await db.exec('delete from outbox'); await at('2027-05-04 08:10+02'); await as(M,`select check_in('2027-05-04')`);
+  await at('2027-05-04 09:31+02'); await srv('select server_tick()');
+  let p=(await state(P)).people; assert.deepEqual(p.map(x=>[x.name,x.status]),[['Mormor','ok'],['Farmor','ikke_svart']]);
+  assert.deepEqual((await db.query(`select user_id from outbox where title like 'Farmor%' order by user_id`)).rows.map(x=>x.user_id),[P,O]);
+  assert.equal((await db.query(`select count(*)::int n from outbox where title like 'Mormor%'`)).rows[0].n,0);
+  await on(g,P,'select take_alert()'); assert.equal((await state(O)).handledBy,'Per');
+  // Kobler fra farmor, men beholder mormor og varslene
+  await on(g,P,'select leave_circle()'); assert.deepEqual((await state(P)).people.map(x=>x.name),['Mormor']);
+  const tok=async()=>(await db.query(`select count(*)::int n from push_tokens where token='T-P'`)).rows[0].n;
+  assert.equal(await tok(),1); assert.equal((await state(O)).seniorName,'Farmor');
+  await as(P,'select leave_circle()'); assert.equal((await state(P)).role,null); assert.equal(await tok(),0);
 });

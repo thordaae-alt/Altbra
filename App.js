@@ -65,7 +65,10 @@ function Main() {
     return () => { clearInterval(t); a.remove(); };
   }, [refresh]);
 
-  const check = async () => { await markPending(api.today()); while (busy.current) await new Promise((r) => setTimeout(r, 50)); await refresh(); };
+  // Bytter hvem man ser på, og venter til riktig person er hentet.
+  const settle = async () => { while (busy.current) await new Promise((r) => setTimeout(r, 50)); await refresh(); };
+  const select = async (id) => { api.setCircle(id); await settle(); };
+  const check = async () => { await markPending(api.today()); await settle(); };
   const undo = async () => { try { await api.undo(); } catch {} refresh(); };
   const [sending, setSending] = useState(false);
   const answer = useRef(null);
@@ -80,7 +83,7 @@ function Main() {
     {DEMO ? <DemoBar s={api.demo} refresh={refresh} st={st} /> : null}
     <View style={{ flex: 1 }}>{!st.role ? <Start onDone={refresh} />
       : st.role === 'senior' ? <Senior st={st} pending={pending} onCheck={onCheck} onUndo={undo} onLeft={refresh} notifOk={notifOk} />
-        : <Family st={st} stale={stale} refresh={refresh} notifOk={notifOk} />}</View>
+        : <Family st={st} stale={stale} refresh={refresh} settle={settle} select={select} notifOk={notifOk} />}</View>
   </>;
 }
 function DemoBar({ s, refresh }) {
