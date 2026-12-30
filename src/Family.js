@@ -6,7 +6,8 @@ import { api, DEMO } from './api';
 import NameChoice from './NameChoice';
 import Scene from './Scene';
 import Calendar, { longDate, plusDays } from './Calendar';
-import { Btn, C, Card, Check, Err, Field, H, Link, Screen, T, Times } from './ui';
+import { Btn, C, Card, Check, Err, Field, H, Link, Screen, T } from './ui';
+import Times from './Times';
 
 const DAYS = ['sø', 'ma', 'ti', 'on', 'to', 'fr', 'lø'];
 const Row = ({ a, b, last }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: C.line }}><T size={18}>{a}</T><T bold size={18}>{b}</T></View>;

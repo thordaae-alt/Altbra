@@ -3,7 +3,8 @@ import Welcome from './Welcome';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from './api';
-import { Btn, C, Card, Err, Field, H, Link, Screen, T, Times } from './ui';
+import { Btn, C, Card, Err, Field, H, Link, Screen, T } from './ui';
+import Times from './Times';
 
 const MSG = {
   feil_kode: 'Koden stemmer ikke, eller den er for gammel. Be om en ny.',
