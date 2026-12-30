@@ -8,7 +8,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "no.vokstfra.altbra",
+      "bundleIdentifier": "no.altbra.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "nb"
@@ -23,7 +23,7 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "no.vokstfra.altbra"
+      "package": "no.altbra.app"
     },
     "web": {
       "favicon": "./assets/favicon.png"

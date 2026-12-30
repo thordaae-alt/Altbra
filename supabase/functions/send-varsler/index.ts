@@ -2,7 +2,7 @@
 // Hemmeligheter i Supabase-prosjektet Altbra: APNS_KEY_ID, APNS_TEAM_ID, APNS_KEY (innholdet i .p8-filen).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-const BUNDLE_ID = "no.vokstfra.altbra";
+const BUNDLE_ID = "no.altbra.app";
 const b64url = (b: ArrayBuffer | string) => {
   const bytes = typeof b === "string" ? new TextEncoder().encode(b) : new Uint8Array(b);
   let s = ""; for (const x of bytes) s += String.fromCharCode(x);
