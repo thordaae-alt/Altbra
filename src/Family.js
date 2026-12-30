@@ -5,8 +5,10 @@ import Svg, { Path } from 'react-native-svg';
 import { api, DEMO } from './api';
 import NameChoice from './NameChoice';
 import Overview from './Overview';
+import Pay, { Legal, useStore } from './Pay';
 import Scene from './Scene';
 import Start from './Start';
+import { manage, SKU } from './shop';
 import Calendar, { longDate, plusDays } from './Calendar';
 import { Btn, C, Card, Check, Err, Field, H, Link, Screen, T } from './ui';
 import Times from './Times';
@@ -36,10 +38,12 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
     sms: ['SMS til søsken og naboer', <SmsContacts st={st} act={act} />],
     ny: [`Ny telefon til ${name}`, <NewPhone st={st} auto />],
     slutt: ['Vil du koble deg fra?', <><T>{st.family.length > 1 ? `Du får ikke lenger beskjed hvis ${name} ikke svarer. De andre fortsetter som før.` : `Du er den eneste som får varsel. Alt slettes, og ingen får beskjed hvis ${name} ikke svarer.`}</T>
+      {st.pay?.mine ? <T>Du betaler abonnementet. Det stopper ikke av seg selv, så si det opp i App Store hvis du ikke skal bruke det mer.{st.family.length > 1 ? ' Da må en annen i familien ta over.' : ''}</T> : null}
       <Btn label="Ja, koble meg fra" onPress={() => act(async () => { await api.leave(); api.setCircle(null); onLeft(); })} /></>],
+    abonnement: ['Abonnement', <Subscription st={st} refresh={refresh} />],
     flere: ['Følg flere', <><T>Har du for eksempel både mormor og farmor? Du kan følge begge.</T>
       <T>Hver av dem får sine egne tider og pårørende. Den ene siden av familien ser ikke den andre.</T>
-      <Btn kind="sun" label="Legg til en til" onPress={() => onAdd('familie')} /><Btn label="Jeg har fått en kode av familien" onPress={() => onAdd('kode')} /></>],
+      {st.pay?.on && st.pay.owner && !st.pay.flere ? <Unlock refresh={refresh} /> : <Btn kind="sun" label="Legg til en til" onPress={() => onAdd('familie')} />}<Btn label="Jeg har fått en kode av familien" onPress={() => onAdd('kode')} /></>],
   };
   if (page) return <Screen key={page} bg={C.white}>
     <View style={{ gap: 20 }}><H size={34}>{pages[page][0]}</H><Err>{err}</Err>{pages[page][1]}</View>
@@ -66,6 +70,7 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
         <T size={17} color={C.soft} style={{ paddingHorizontal: 18 }}>En ekstra knapp hos {name}. Det er enklest uten.</T></View>
       <Menu>
         <Item label={`Har ${name} fått ny telefon?`} onPress={() => setPage('ny')} />
+        {st.pay?.on ? <Item label="Abonnement" value={st.pay.ended || !st.pay.covered ? 'Avsluttet' : st.pay.mine ? 'Aktivt' : 'Betalt av familien'} onPress={() => setPage('abonnement')} /> : null}
         <Item label="Følg flere" onPress={() => setPage('flere')} />
         <Item label="Koble meg fra" onPress={() => setPage('slutt')} last />
       </Menu>
@@ -78,6 +83,17 @@ const Item = ({ label, value, onPress, last }) => <Pressable accessibilityRole="
   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.55 : 1 })}>
   <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 12 }}><T bold size={19}>{label}</T>{value ? <T size={18} color={C.soft}>{value}</T> : null}</View>
   <Svg width={12} height={20} viewBox="0 0 12 20"><Path d="M2 2 L10 10 L2 18" fill="none" stroke={C.soft} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" /></Svg></Pressable>;
+function Unlock({ refresh }) {
+  const s = useStore(refresh);
+  return <View style={{ gap: 8 }}><Err>{s.err}</Err>
+    {s.p?.flere ? <Btn kind="sun" busy={s.busy === SKU.flere} disabled={!!s.busy} label={`Lås opp for ${s.p.flere}`} onPress={() => s.buy(SKU.flere)} /> : <Btn busy={!s.err && !s.p} label="Prøv igjen" onPress={s.load} />}
+    <T size={17} color={C.soft}>Du betaler én gang. Etterpå kan du legge til opptil åtte personer, og abonnementet dekker alle.</T><Legal s={s} /></View>;
+}
+function Subscription({ st, refresh }) {
+  const s = useStore(refresh); const { mine, covered, ended } = st.pay; const live = covered && !ended;
+  return <View style={{ gap: 14 }}><T>{live ? mine ? 'Du betaler for hele familien.' : 'En annen i familien betaler. Du bruker appen gratis.' : 'Abonnementet er avsluttet.'}</T>
+    {mine || !live ? <Btn label="Endre eller si opp i App Store" onPress={() => manage().catch(() => {})} /> : null}<Err>{s.err}</Err><Legal s={s} /></View>;
+}
 function Names({ st, act, done }) {
   const [own, setOwn] = useState(st.ownName); const [label, setLabel] = useState(st.seniorName); const [greet, setGreet] = useState(st.greetLabel);
   return <><Field label="Hva heter den som bor alene?" value={own} onChangeText={setOwn} maxLength={40} />
@@ -146,11 +162,14 @@ const All = ({ onPress, bg = C.white }) => <Pressable accessibilityRole="button"
   <Svg width={10} height={17} viewBox="0 0 12 20"><Path d="M10 2 L2 10 L10 18" fill="none" stroke={C.ink} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" /></Svg><T bold size={17}>Alle</T></Pressable>;
 
 function Person({ st, stale, refresh, notifOk, onAll, onAdd, onLeft }) {
-  const [settings, setSettings] = useState(null); const [sel, setSel] = useState(null); const inset = useSafeAreaInsets(); const [msg, setMsg] = useState(''); const [sent, setSent] = useState(null);
+  const [settings, setSettings] = useState(null); const [sel, setSel] = useState(null); const [later, setLater] = useState(false); const [again, setAgain] = useState(false); const inset = useSafeAreaInsets(); const [msg, setMsg] = useState(''); const [sent, setSent] = useState(null);
   if (settings) return <Settings st={st} refresh={refresh} first={settings === 'meny' ? null : settings} close={() => setSettings(null)} onAdd={onAdd} onLeft={onLeft} />;
   // Åpner Meldinger med ferdig tekst. Den sendes fra egen telefon, og først når man trykker på send.
   const sms = (n, text) => DEMO ? null : Linking.openURL(`sms:${n.replace(/[^\d+]/g, '')}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(text)}`);
   const call = (n) => DEMO ? null : Linking.openURL(`tel:${n.replace(/[^\d+]/g, '')}`);
+  const pay = st.pay; const stops = pay?.stops ? longDate(pay.stops) : '';
+  if (pay?.on && !pay.covered && !later) return <Pay key={st.status} name={st.seniorName} mode={st.status === 'av' ? 'av' : 'start'} refresh={refresh} onLater={() => setLater(true)} />;
+  if (pay?.ended && again) return <Pay name={st.seniorName} mode="slutt" stops={stops} refresh={refresh} onLater={() => setAgain(false)} />;
   const warn = <>{stale ? <Err>{stale === 'nei' ? 'Får ikke oppdatert.' : `Ikke oppdatert siden klokken ${stale}.`} Telefonen din har ikke kontakt.</Err> : null}
     {!notifOk ? <Err>Varsler er slått av. Du får ikke beskjed hvis {st.seniorName} ikke svarer.</Err> : null}</>;
 
@@ -176,6 +195,7 @@ function Person({ st, stale, refresh, notifOk, onAll, onAdd, onLeft }) {
     paminnet: ['Ikke svart ennå', `Fristen gikk ut kl. ${st.deadline}. Dere får varsel kl. ${st.alertAt}.`],
     pause: st.pausedUntil && st.pausedFrom <= st.day ? ['På pause', `Til og med ${longDate(st.pausedUntil)}`] : ['Klar til i morgen', `Første svar ventes i morgen før kl. ${st.deadline}`],
     ikke_koblet: ['Ikke koblet til', 'Dere får ingen varsler før telefonen er koblet til.'],
+    av: ['Varslene er av', 'Abonnementet er avsluttet.'],
   }[st.status];
   const send = async () => { setSent('venter'); try { await api.sendGreeting(msg); setMsg(''); setSent('ok'); refresh(); } catch { setSent('feil'); } };
   const ok = st.status === 'ok'; const day = st.days.find((d) => d.day === sel) ?? st.days[st.days.length - 1];
@@ -191,7 +211,9 @@ function Person({ st, stale, refresh, notifOk, onAll, onAdd, onLeft }) {
     <View style={{ flexGrow: 1, justifyContent: 'space-between', gap: 24, paddingHorizontal: 20, paddingTop: 4, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
       <View style={{ gap: 16 }}>{warn}
         {st.pausedFrom && st.pausedFrom > st.day ? <Card><T bold size={19}>Pause er lagt inn</T><T size={18}>Fra {longDate(st.pausedFrom)} til og med {longDate(st.pausedUntil)}.</T></Card> : null}
-        {st.status === 'ikke_koblet' ? <NewPhone st={st} /> : <>
+        {pay?.ended && pay.covered ? <Card bg={C.alarm} gap={12}><T bold size={20}>Abonnementet er avsluttet</T><T size={18}>Varslene stopper {stops}.</T><Btn kind="dark" label="Fortsett" onPress={() => setAgain(true)} /></Card> : null}
+        {pay?.on && !pay.covered ? <Btn big kind="dark" label={st.status === 'av' ? 'Start igjen' : 'Start gratis'} onPress={() => setLater(false)} /> : null}
+        {st.status === 'ikke_koblet' ? pay?.on && !pay.covered ? null : <NewPhone st={st} /> : <>
           <Card gap={12}><T bold size={20}>Siste sju dager</T>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{st.days.map((d) => { const on = d.day === day.day; return <Pressable key={d.day} accessibilityRole="button" accessibilityLabel={`${longDate(d.day)}: ${said(d)}`} accessibilityState={{ selected: on }} onPress={() => setSel(d.day)} style={{ flex: 1, alignItems: 'center', gap: 4, minHeight: 64 }}>
               <T bold={on} size={16} color={on ? C.ink : C.soft} maxFontSizeMultiplier={1.2}>{DAYS[new Date(d.day + 'T12:00:00Z').getUTCDay()]}</T>

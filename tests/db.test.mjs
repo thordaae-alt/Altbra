@@ -10,10 +10,10 @@ async function as(u, sql, p=[]) {
 const srv = async (sql) => { await db.exec('set role service_role'); try { return (await db.query(sql)).rows; } finally { await db.exec('reset role'); } };
 const state = async (u) => (await as(u,'select get_state() s')).s;
 before(async () => {
-  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
+  await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key);
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon', '0009_flere']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon', '0009_flere', '0010_betaling']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
@@ -152,4 +152,36 @@ test('en pårørende kan følge både mormor og farmor', async () => {
   const tok=async()=>(await db.query(`select count(*)::int n from push_tokens where token='T-P'`)).rows[0].n;
   assert.equal(await tok(),1); assert.equal((await state(O)).seniorName,'Farmor');
   await as(P,'select leave_circle()'); assert.equal((await state(P)).role,null); assert.equal(await tok(),0);
+});
+test('betaling dekker familien, og varslene stopper aldri uten beskjed', async () => {
+  const id=(n)=>`00000000-0000-0000-0000-0000000000b${n}`, P=id(1),S=id(2),T=id(3),N=id(4);
+  const hdr = async (c, u, sql, p) => { await db.exec(`set request.headers='${JSON.stringify({ 'x-circle': c })}'`); try { return await as(u, sql, p); } finally { await db.exec(`set request.headers=''`); } };
+  const save = (o, u) => db.query('select server_save_purchase($1,$2)', [JSON.stringify({ id:'1', product:'no.altbra.maaned', env:'Sandbox', ...o }), u]);
+  const titles = async (u) => (await db.query('select title from outbox where user_id=$1 order by id',[u])).rows.map(x=>x.title);
+  await db.exec(`insert into auth.users values ('${P}'),('${T}'),('${N}'); update private.settings set pay_on=true`);
+  await at('2027-06-01 12:00+02'); const c=(await as(P,`select create_circle('Per','Inger','Mormor','08:00','10:00','10:30') c`)).c;
+  assert.equal((await state(P)).pay.covered,false); await assert.rejects(as(P,`select create_code('senior')`),/mangler_abonnement/);
+  await assert.rejects(as(P,`select server_save_purchase('{}',null)`));
+  await save({ expires:'2027-06-15 12:00+02', trial:true, autoRenew:true, signed:'2027-06-01 12:00+02' }, P);
+  let s=(await state(P)).pay; assert.equal(s.covered,true); assert.equal(s.mine,true); assert.equal(s.flere,false);
+  assert.equal((await as(S,`select join_with_code($1,'',true) r`,[(await as(P,`select create_code('senior') c`)).c])).r,'ok');
+  await as(T,`select join_with_code($1,'Tone')`,[(await as(P,`select create_code('family') c`)).c]); s=(await state(T)).pay; assert.equal(s.covered,true,'søsken er med gratis'); assert.equal(s.mine,false);
+  // Flere låses opp én gang, også når den første ikke er satt opp av en selv
+  await assert.rejects(as(P,`select create_circle('Per','Astrid','Farmor','08:00','10:00','10:30')`),/mangler_flere/);
+  await save({ id:'2', product:'no.altbra.flere', signed:'2027-06-01 12:00+02' }, P); const f=(await as(P,`select create_circle('Per','Astrid','Farmor','08:00','10:00','10:30') c`)).c;
+  assert.equal((await hdr(f,P,'select get_state() s')).s.pay.covered,true); await hdr(f,P,'select leave_circle()');
+  await db.exec('delete from outbox'); await at('2027-06-12 08:00+02'); await srv('select server_tick()'); assert.deepEqual(await titles(P),[]);
+  await at('2027-06-12 13:00+02'); await as(S,`select check_in('2027-06-12')`); await srv('select server_tick()'); await srv('select server_tick()'); assert.deepEqual(await titles(P),['Prøvetiden er snart over']); assert.deepEqual(await titles(T),[]);
+  // Fornyet, og en gammel melding som kommer for sent endrer ingenting
+  await save({ expires:'2027-07-15 12:00+02', autoRenew:true, signed:'2027-06-15 12:00+02' }); await save({ expires:'2027-06-15 12:00+02', trial:true, signed:'2027-06-01 12:00+02' });
+  await db.exec('delete from outbox'); await at('2027-07-15 13:00+02'); await as(S,`select check_in('2027-07-15')`); await srv('select server_tick()'); await srv('select server_tick()');
+  assert.deepEqual(await titles(T),['Abonnementet er avsluttet']); s=(await state(P)).pay; assert.equal(s.ended,true); assert.equal(s.covered,true); assert.equal(s.stops,'2027-07-22');
+  await at('2027-07-16 10:31+02'); await srv('select server_tick()'); assert.ok((await titles(T)).includes('Mormor har ikke svart'),'varsler fortsatt i uken etter utløp');
+  await db.exec('delete from outbox'); await at('2027-07-22 13:00+02'); await srv('select server_tick()'); assert.deepEqual(await titles(T),['Varslene om Mormor er stoppet']); assert.equal((await state(T)).status,'av'); assert.equal((await state(S)).status,'av');
+  // Hvem som helst i familien kan ta over, og alt virker igjen
+  await save({ id:'3', product:'no.altbra.aar', expires:'2028-07-22 13:00+02', signed:'2027-07-22 13:00+02' }, T); await db.exec('delete from outbox'); await srv('select server_tick()');
+  assert.equal((await state(P)).pay.covered,true); await at('2027-07-23 10:31+02'); await srv('select server_tick()'); assert.deepEqual(await titles(P),['Mormor har ikke svart']);
+  // Pengene tilbake fra Apple stopper med en gang
+  await save({ id:'3', product:'no.altbra.aar', expires:'2028-07-22 13:00+02', revoked:'2027-07-23 11:00+02', signed:'2027-07-23 11:00+02' }); assert.equal((await state(T)).pay.covered,false);
+  await db.exec('update private.settings set pay_on=false'); assert.equal((await state(T)).pay.covered,true);
 });

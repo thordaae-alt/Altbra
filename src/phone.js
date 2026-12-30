@@ -46,6 +46,7 @@ export function planReminders(state, level) {
   if (web || DEMO || state?.role !== 'senior') return;
   running = running.then(async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
+    if (state.status === 'av') return; // familien har stoppet tjenesten, da skal ikke telefonen spørre
     if (state.status === 'ok') await Notifications.dismissAllNotificationsAsync();
     const hm = (t) => t.split('.').map(Number);
     const at = (days, hh, mm) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hh, mm, 0, 0); return d; };

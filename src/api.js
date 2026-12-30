@@ -2,12 +2,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { createDemo } from './demo';
 
-export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
+const WEB_DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
+export let DEMO = WEB_DEMO; // også på mens noen ser på «Se hvordan appen virker» i den vanlige appen
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 // Sperre: appen nekter å starte mot noe annet enn Supabase-prosjektet Altbra.
 const ALTBRA_URL = 'https://scnizxmjlcqhovzrocis.supabase.co';
-export const CONFIGURED = DEMO || (url === ALTBRA_URL && !!key);
+export const CONFIGURED = WEB_DEMO || (url === ALTBRA_URL && !!key);
 
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
 
@@ -44,6 +45,9 @@ function createLive() {
     setCircle: (id) => { circle = id; },
     circle: () => circle,
     getState: () => call('get_state'),
+    uid: async () => { await session(); return (await db.auth.getSession()).data.session.user.id; },
+    // Sender Apples signerte kvitteringer til serveren, som kontrollerer dem.
+    sendPurchases: async (jws) => { await session(); const { data, error } = await db.functions.invoke('betaling', { body: { jws } }); if (error) throw error; return data; },
     createCircle: async (f) => { circle = await call('create_circle', { p_my_name: f.me, p_own_name: f.own, p_senior_name: f.senior, p_greet_label: !!f.greetLabel, ...times(f.times), p_senior_phone: f.phone, p_neighbour_name: f.nName, p_neighbour_phone: f.nPhone }); return 'ok'; },
     createCode: (role) => call('create_code', { p_role: role }),
     join: async (code, name, consent) => {
@@ -68,4 +72,8 @@ function createLive() {
     leave: () => call('leave_circle'),
   };
 }
-export const api = DEMO ? createDemo() : CONFIGURED ? createLive() : null;
+const live = WEB_DEMO ? null : CONFIGURED ? createLive() : null;
+export let api = WEB_DEMO ? createDemo() : live;
+// Prøveversjonen ligger bare i minnet og snakker aldri med serveren.
+export function setDemo(on) { if (WEB_DEMO) return; DEMO = on; api = on ? createDemo() : live; }
+export const canLeaveDemo = !WEB_DEMO;

@@ -5,11 +5,11 @@ import { longDate } from './Calendar';
 import Scene from './Scene';
 import { C, Check, H, T } from './ui';
 
-const ORDER = ['ikke_svart', 'ikke_koblet', 'paminnet', 'venter', 'pause', 'ok'];
+const ORDER = ['ikke_svart', 'av', 'ikke_koblet', 'paminnet', 'venter', 'pause', 'ok'];
 const text = (p) => ({
   ok: `Alt bra. Svarte klokken ${p.checkedAt}.`, venter: `Ikke svart ennå. Fristen er klokken ${p.deadline}.`, paminnet: `Ikke svart ennå. Fristen var klokken ${p.deadline}.`,
   ikke_svart: p.handledBy ? `Har ikke svart. ${p.handledBy} følger opp.` : 'Har ikke svart. Ingen følger opp ennå.',
-  pause: p.pausedUntil ? `På pause til og med ${longDate(p.pausedUntil)}.` : 'Klar til i morgen.', ikke_koblet: 'Telefonen er ikke koblet til.' })[p.status];
+  pause: p.pausedUntil ? `På pause til og med ${longDate(p.pausedUntil)}.` : 'Klar til i morgen.', ikke_koblet: 'Telefonen er ikke koblet til.', av: 'Varslene er av. Trykk for å starte igjen.' })[p.status];
 
 export default function Overview({ people, onOpen, warn }) {
   const inset = useSafeAreaInsets();

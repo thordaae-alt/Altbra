@@ -23,7 +23,7 @@ const Choice = ({ title, sub, onPress, children }) => <Pressable accessibilityRo
   <View style={{ flex: 1 }}><T bold size={23} style={{ lineHeight: 28 }}>{title}</T><T size={18} color={C.soft} style={{ lineHeight: 24 }}>{sub}</T></View>
 </Pressable>;
 
-export default function Welcome({ go }) {
+export default function Welcome({ go, onTry }) {
   const i = useSafeAreaInsets();
   return <ScrollView bounces={false} style={{ backgroundColor: C.sky }} contentContainerStyle={{ flexGrow: 1, paddingBottom: i.bottom + 20 }}>
     <View style={{ backgroundColor: C.sun, paddingTop: i.top + 18 }}>
@@ -35,7 +35,7 @@ export default function Welcome({ go }) {
         <H center size={27} style={{ marginBottom: 4 }}>Hvem skal bruke denne telefonen?</H>
         <Choice title="Jeg bor alene" sub="og skal svare hver dag" onPress={() => go('senior')}><Press /></Choice>
         <Choice title="Jeg er pårørende" sub="og vil vite at alt er bra" onPress={() => go('familie')}><Notified /></Choice>
-        <View style={{ alignItems: 'center' }}><Link label="Bli med i en familie som er i gang" onPress={() => go('kode')} /></View>
+        <View style={{ alignItems: 'center' }}><Link label="Bli med i en familie som er i gang" onPress={() => go('kode')} />{onTry ? <Link label="Se hvordan appen virker" onPress={onTry} /> : null}</View>
       </View>
       <T center size={16} color={C.soft}>Alt bra? er ikke en trygghetsalarm. Ring 113 når det er fare for liv.</T>
     </View>

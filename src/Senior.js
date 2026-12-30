@@ -66,6 +66,12 @@ export default function Senior({ st, pending, onCheck, onUndo, onLeft, notifOk }
   if (!guided) return <Guide name={st.seniorName} onDone={() => { if (DEMO) api.demo.guide = false; else AsyncStorage.setItem('guided', '1'); setGuided(true); }} />;
   if (about) return <About names={names} onClose={() => setAbout(false)} onLeft={onLeft} />;
 
+  // Sies ærlig, men uten å nevne penger. Hun skal ikke tro at noen følger med når de ikke gjør det.
+  if (st.status === 'av') return <Screen bg={C.white}>
+    <View style={{ gap: 20 }}><H size={42}>Alt bra? er ikke i bruk nå</H><T size={24}>Du trenger ikke å svare. {names} får ikke beskjed herfra.</T><T size={24}>Trenger du noe, ringer du dem som vanlig.</T></View>
+    <Pressable accessibilityRole="button" onPress={() => setAbout(true)} style={{ minHeight: 48, justifyContent: 'center' }}><T center size={18}>Om appen</T></Pressable>
+  </Screen>;
+
   if (pending) return <Screen bg={C.white}>
     <View style={{ gap: 20 }}><H size={44}>Telefonen har ikke nett</H><T size={24}>Du har ikke gjort noe galt. Svaret er ikke sendt ennå, men vi prøver igjen selv.</T><T size={24}>Vil du være sikker, kan du ringe {st.family[0] ?? 'familien'}.</T></View>
     <Btn big kind="sun" label="Prøv igjen nå" onPress={onCheck} />
