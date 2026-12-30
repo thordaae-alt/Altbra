@@ -1,3 +1,4 @@
+import NameChoice from './NameChoice';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from './api';
@@ -12,7 +13,7 @@ const MSG = {
 
 export default function Start({ onDone }) {
   const [step, setStep] = useState('velg');
-  const [f, setF] = useState({ me: '', senior: '', phone: '', nName: '', nPhone: '', times: { morning: '08.00', deadline: '10.00', alert: '10.30' }, code: '' });
+  const [f, setF] = useState({ me: '', own: '', senior: '', phone: '', nName: '', nPhone: '', times: { morning: '08.00', deadline: '10.00', alert: '10.30' }, code: '' });
   const [err, setErr] = useState(null); const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const go = (s) => { setErr(null); setStep(s); };
@@ -57,13 +58,15 @@ export default function Start({ onDone }) {
     <View style={{ gap: 24 }}>
       <H>Hvem vil du følge med på?</H>
       <Field label="Hva heter du?" value={f.me} onChangeText={set('me')} maxLength={40} />
-      <Field label="Hva kaller du den som bor alene?" placeholder="For eksempel Mamma" value={f.senior} onChangeText={set('senior')} maxLength={40} hint="Dette navnet vises også på telefonen til den som svarer." />
+      <Field label="Hva heter den som bor alene?" placeholder="For eksempel Bjørg" value={f.own} onChangeText={set('own')} maxLength={40} />
+      <Field label="Hva kaller du henne eller ham?" placeholder="For eksempel Mamma" value={f.senior} onChangeText={set('senior')} maxLength={40} hint={`Hos deg står det: «${f.senior.trim() || 'Mamma'} har svart»`} />
+      <NameChoice own={f.own} label={f.senior} useLabel={!!f.greetLabel} onChange={set('greetLabel')} />
       <Field label="Telefonnummeret deres" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" maxLength={20} hint="Så du kan ringe rett fra varselet." />
-      <View style={{ gap: 10 }}><T bold size={19}>Når skal det skje?</T><Times name={f.senior.trim() || 'Den som bor alene'} value={f.times} onChange={set('times')} /><T size={17} color={C.soft}>Dere kan endre tidene når som helst.</T></View>
+      <View style={{ gap: 10 }}><T bold size={19}>Når skal det skje?</T><Times name={f.senior.trim() || f.own.trim() || 'Den som bor alene'} value={f.times} onChange={set('times')} /><T size={17} color={C.soft}>Dere kan endre tidene når som helst.</T></View>
       <Field label="Nabo eller venn (kan hoppes over)" placeholder="Navn" value={f.nName} onChangeText={set('nName')} maxLength={40} />
       {f.nName ? <Field label={`Telefonnummeret til ${f.nName}`} value={f.nPhone} onChangeText={set('nPhone')} keyboardType="phone-pad" maxLength={20} /> : null}
       <Err>{err}</Err>
     </View>
-    <View style={{ gap: 6 }}><Btn big kind="dark" busy={busy} disabled={!f.me.trim() || !f.senior.trim()} label="Neste" onPress={() => run(() => api.createCircle(f))} />{back}</View>
+    <View style={{ gap: 6 }}><Btn big kind="dark" busy={busy} disabled={!f.me.trim() || !f.own.trim()} label="Neste" onPress={() => run(() => api.createCircle(f))} />{back}</View>
   </Screen>;
 }

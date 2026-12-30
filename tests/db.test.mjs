@@ -13,11 +13,11 @@ before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
-  await as(L,`select create_circle('Line','Mamma','08:00','10:00','10:30','99999999')`);
+  await as(L,`select create_circle('Line','Bjørg','Mamma','08:00','10:00','10:30','99999999')`);
   const code=(await as(L,`select create_code('senior') c`)).c; assert.match(code,/^\d{6}$/);
   assert.equal((await as(B,`select join_with_code($1,'',false) r`,[code])).r,'mangler_samtykke');
   assert.equal((await as(B,`select join_with_code($1,'',true) r`,[code])).r,'ok');
@@ -29,7 +29,7 @@ test('hele flyten', async () => {
   assert.equal((await srv('select server_tick() n'))[0].n,0);
   await db.exec('delete from outbox');
   await at('2026-12-30 08:12+01');
-  assert.equal((await state(B)).status,'venter');
+  assert.equal((await state(B)).status,'venter'); assert.equal((await state(B)).seniorName,'Bjørg'); assert.equal((await state(L)).seniorName,'Mamma'); assert.equal((await state(L)).ownName,'Bjørg');
   assert.equal((await as(B,`select check_in('2026-12-29',80) r`)).r,'feil_dag','gammelt svar teller ikke');
   assert.equal((await as(B,`select check_in('2026-12-30',64) r`)).r,'ok');
   const s=await state(L); assert.equal(s.status,'ok'); assert.equal(s.checkedAt,'08.12'); assert.equal(s.phone,null,'batteri skjult når hun har svart');
@@ -52,7 +52,7 @@ test('manglende svar varsler, gjentar og stopper', async () => {
   assert.equal((await as(B,'select undo_check_in() r')).r,'ok'); assert.equal((await state(L)).status,'ikke_svart');
 });
 test('pause, sommertid og nyttår', async () => {
-  await as(L,`select set_pause('2027-01-02')`); await at('2027-01-02 12:00+01');
+  await as(L,`select set_pause('2027-01-02','2027-01-02')`); await at('2027-01-02 12:00+01');
   assert.equal((await srv('select server_tick() n'))[0].n,0); assert.equal((await state(L)).status,'pause');
   await at('2027-01-03 10:31+01'); assert.equal((await srv('select server_tick() n'))[0].n,1);
   await at('2027-03-28 10:29+02'); assert.equal((await srv('select server_tick() n'))[0].n,0);
@@ -80,6 +80,21 @@ test('ringeknappen er av fra start, og bare familien kan slå den på', async ()
   assert.equal((await state(B)).callButton,false); await assert.rejects(as(B,'select set_call_button(true)')); await assert.rejects(as(X,'select set_call_button(true)'));
   await as(L,'select set_call_button(true)'); assert.equal((await state(B)).callButton,true); assert.equal((await state(L)).callButton,true); assert.equal((await state(L)).status,'ikke_svart');
 });
+test('familien kan endre navnene', async () => {
+  await assert.rejects(as(B,`select set_names('X','Y',false)`)); await as(L,`select set_names('Bjørg Marie','',false)`); assert.equal((await state(L)).seniorName,'Bjørg Marie');
+  await as(L,`select set_names('Bjørg','Mamma',true)`); assert.equal((await state(B)).seniorName,'Mamma'); assert.equal((await state(L)).greetLabel,true);
+  await as(L,`select set_names('Bjørg','Mamma',false)`); assert.equal((await state(B)).seniorName,'Bjørg'); assert.equal((await state(L)).seniorName,'Mamma');
+});
+test('pause med valgt første og siste dag', async () => {
+  await at('2027-04-01 12:00+02'); await as(B,`select check_in('2027-04-01')`);
+  await assert.rejects(as(L,`select set_pause('2027-04-05','2027-04-04')`)); await assert.rejects(as(B,`select set_pause('2027-04-03','2027-04-04')`));
+  await as(L,`select set_pause('2027-04-03','2027-04-04')`);
+  let s=await state(L); assert.equal(s.pausedFrom,'2027-04-03'); assert.equal(s.pausedUntil,'2027-04-04'); assert.equal(s.status,'ok');
+  await at('2027-04-02 11:01+02'); assert.equal((await srv('select server_tick() n'))[0].n,1,'dagen før pausen varsles det som vanlig'); await as(B,`select check_in('2027-04-02')`);
+  for (const d of ['03','04']) { await at(`2027-04-${d} 12:00+02`); assert.equal((await srv('select server_tick() n'))[0].n,0); assert.equal((await state(L)).status,'pause'); }
+  await at('2027-04-05 11:01+02'); assert.equal((await srv('select server_tick() n'))[0].n,1,'varsler igjen dagen etter'); assert.equal((await state(L)).pausedFrom,null);
+  await as(L,'select set_pause(null,null)'); await as(B,`select check_in('2027-04-05')`);
+});
 test('SMS til dem uten appen', async () => {
   const add=async (n,p)=>(await as(L,'select add_sms_contact($1,$2) r',[n,p])).r;
   assert.equal(await add('Kari','912 34 567'),'ikke_klar'); assert.equal((await state(L)).smsReady,false);
@@ -90,9 +105,9 @@ test('SMS til dem uten appen', async () => {
   await assert.rejects(as(B,`select add_sms_contact('x','91234568')`)); await assert.rejects(as(L,'select * from server_claim_sms()'));
   let q=await srv('select * from server_claim_sms()'); assert.equal(q.length,1); assert.match(q[0].body,/^Line har lagt deg til/); assert.ok(q[0].body.length<=160);
   await srv(`select server_sms_sent(array[${q[0].id}]::bigint[])`);
-  await at('2027-04-02 11:00+02'); await srv('select server_tick()'); q=await srv('select * from server_claim_sms()'); assert.equal(q.length,1); assert.match(q[0].body,/har ikke svart/); await srv(`select server_sms_sent(array[${q[0].id}]::bigint[])`);
-  await at('2027-04-02 11:31+02'); await srv('select server_tick()'); assert.equal((await srv('select * from server_claim_sms()')).length,0,'bare en SMS per dag, push purrer');
-  await as(B,`select check_in('2027-04-02')`); q=await srv('select * from server_claim_sms()'); assert.equal(q.length,1); assert.match(q[0].body,/har svart nå/);
+  await at('2027-04-07 11:00+02'); await srv('select server_tick()'); q=await srv('select * from server_claim_sms()'); assert.equal(q.length,1); assert.match(q[0].body,/^Bjørg har ikke svart/); await srv(`select server_sms_sent(array[${q[0].id}]::bigint[])`);
+  await at('2027-04-07 11:31+02'); await srv('select server_tick()'); assert.equal((await srv('select * from server_claim_sms()')).length,0,'bare en SMS per dag, push purrer');
+  await as(B,`select check_in('2027-04-07')`); q=await srv('select * from server_claim_sms()'); assert.equal(q.length,1); assert.match(q[0].body,/har svart nå/);
   await as(L,`select remove_sms_contact('${(await state(L)).smsContacts[0].id}')`); assert.equal((await state(L)).smsContacts.length,0);
 });
 test('mamma kan koble fra', async () => {

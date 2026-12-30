@@ -55,7 +55,7 @@ export function planReminders(state, level) {
     });
     for (let i = 0; i < 14; i++) {
       const d = at(i, ...hm(state.deadline)); const iso = d.toLocaleDateString('sv-SE');
-      if (state.pausedUntil && iso <= state.pausedUntil) continue;
+      if (state.pausedUntil && iso >= state.pausedFrom && iso <= state.pausedUntil) continue;
       if (i === 0 && state.status === 'ok') continue;
       await plan(at(i, ...hm(state.morning)), `God morgen, ${state.seniorName}`, 'Går det bra? Trykk her.', 'svar');
       if (state.deadline !== state.morning) await plan(d, `${state.seniorName}, går det bra?`, 'Du har ikke svart ennå. Trykk her.', 'svar');

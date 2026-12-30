@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Switch, View } from 'react-native';
 import { api } from './api';
+import NameChoice from './NameChoice';
+import Calendar, { longDate, plusDays } from './Calendar';
 import { Btn, C, Card, Err, Field, H, Link, Screen, T, Times } from './ui';
 
 const DAYS = ['sø', 'ma', 'ti', 'on', 'to', 'fr', 'lø'];
 const Row = ({ a, b, last }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, paddingVertical: 10, borderBottomWidth: last ? 0 : 1, borderColor: C.line }}><T size={18}>{a}</T><T bold size={18}>{b}</T></View>;
-const plusDays = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-const nice = (iso) => iso.split('-').reverse().slice(0, 2).join('.');
 
 function Settings({ st, refresh, close }) {
   const [code, setCode] = useState(null); const [err, setErr] = useState(null); const [sure, setSure] = useState(false);
@@ -21,10 +21,7 @@ function Settings({ st, refresh, close }) {
       <H>Innstillinger</H><Err>{err}</Err>
       <View style={{ gap: 10 }}><T bold size={20}>Tidspunkter</T><Times name={st.seniorName} value={times} onChange={change} />
         {st.timesPending ? <T size={17}>Nye tider gjelder fra neste gang {st.seniorName} åpner appen.</T> : null}</View>
-      <View style={{ gap: 10 }}><T bold size={20}>Pause når {st.seniorName} er bortreist</T>
-        {st.pausedUntil ? <Btn label={`Pause til og med ${nice(st.pausedUntil)}. Start igjen`} onPress={() => act(() => api.setPause(null))} />
-          : <View style={{ flexDirection: 'row', gap: 10 }}>{[['I dag', 0], ['3 dager', 2], ['1 uke', 6]].map(([l, n]) => <View key={l} style={{ flex: 1 }}><Btn label={l} onPress={() => act(() => api.setPause(plusDays(st.day, n)))} /></View>)}</View>}
-        <T size={17} color={C.soft}>Dere får ingen varsler i pausen.</T></View>
+      <Pause st={st} act={act} />
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}><T bold size={20} style={{ flex: 1 }}>Vis «Kan noen ringe meg?»</T>
           <Switch accessibilityLabel="Vis knappen Kan noen ringe meg" value={callBtn} trackColor={{ true: C.deep, false: C.line }} thumbColor={C.white} activeThumbColor={C.white}
@@ -34,11 +31,35 @@ function Settings({ st, refresh, close }) {
         {code ? <Card bg={C.sky}><T bold size={40} style={{ letterSpacing: 4 }}>{code.slice(0, 3)} {code.slice(3)}</T><T size={18}>Velg «Jeg har fått en kode av familien» på den andre telefonen. Koden gjelder i 15 minutter.</T></Card>
           : <Btn label="Legg til en i familien" onPress={() => act(async () => setCode(await api.createCode('family')))} />}</View>
       {st.smsReady ? <SmsContacts st={st} act={act} /> : null}
+      <Names st={st} act={act} />
       <NewPhone st={st} />
       {sure ? <Btn kind="clear" label="Ja, koble meg fra og slett" onPress={() => act(async () => { await api.leave(); close(); })} /> : <Link label="Koble meg fra" onPress={() => setSure(true)} />}
     </View>
     <Btn big kind="dark" label="Ferdig" onPress={done} />
   </Screen>;
+}
+function Names({ st, act }) {
+  const [open, setOpen] = useState(false); const [own, setOwn] = useState(st.ownName); const [label, setLabel] = useState(st.seniorName); const [greet, setGreet] = useState(st.greetLabel);
+  return <View style={{ gap: 10 }}><T bold size={20}>Navn</T>
+    {open ? <Card bg={C.sky} gap={14}><Field label="Heter" value={own} onChangeText={setOwn} maxLength={40} />
+      <Field label="Dere kaller henne eller ham" value={label} onChangeText={setLabel} maxLength={40} />
+      <NameChoice own={own} label={label} useLabel={greet} onChange={setGreet} />
+      <Btn kind="dark" disabled={!own.trim()} label="Lagre navn" onPress={async () => { if (await act(() => api.setNames(own.trim(), label.trim(), greet))) setOpen(false); }} /><Link label="Avbryt" onPress={() => setOpen(false)} /></Card>
+      : <><T>{st.seniorName === st.ownName ? st.ownName : `${st.ownName}. Dere kaller henne eller ham ${st.seniorName}.`}</T><Btn label="Endre navn" onPress={() => { setOwn(st.ownName); setLabel(st.seniorName); setGreet(st.greetLabel); setOpen(true); }} /></>}</View>;
+}
+function Pause({ st, act }) {
+  const [open, setOpen] = useState(false); const [d, setD] = useState({}); const [busy, setBusy] = useState(false);
+  const save = async (a, b) => { setBusy(true); if (await act(() => api.setPause(a, b))) setOpen(false); setBusy(false); };
+  const show = () => { setD({ from: st.pausedFrom, until: st.pausedUntil }); setOpen(true); };
+  const until = d.until ?? d.from;
+  return <View style={{ gap: 10 }}><T bold size={20}>Pause når {st.seniorName} er bortreist</T>
+    {open ? <><T size={18}>{!d.from ? 'Trykk på første dag.' : !d.until ? `Fra ${longDate(d.from)}. Trykk på siste dag.` : `Fra ${longDate(d.from)} til og med ${longDate(d.until)}. ${st.seniorName} får spørsmålet igjen ${longDate(plusDays(d.until, 1))}.`}</T>
+      <Calendar today={st.day} from={d.from} until={d.until} onChange={(from, u) => setD({ from, until: u })} />
+      <Btn kind="dark" busy={busy} disabled={!d.from} label={d.from && until === d.from ? 'Pause denne ene dagen' : 'Lagre pausen'} onPress={() => save(d.from, until)} /><Link label="Avbryt" onPress={() => setOpen(false)} /></>
+      : st.pausedUntil ? <Card bg={C.sky} gap={10}><T bold size={19}>{st.pausedFrom === st.pausedUntil ? `Pause ${longDate(st.pausedFrom)}` : `Pause fra ${longDate(st.pausedFrom)} til og med ${longDate(st.pausedUntil)}`}</T>
+        <Btn label="Endre dagene" onPress={show} /><Link label={st.pausedFrom <= st.day ? 'Avslutt pausen nå' : 'Avlys pausen'} onPress={() => save(null, null)} /></Card>
+        : <Btn label="Velg dager" onPress={show} />}
+    <T size={17} color={C.soft}>Dere får ingen varsler de dagene.</T></View>;
 }
 const SMS_ERR = { ugyldig_nummer: 'Skriv et norsk mobilnummer med åtte siffer.', finnes: 'Nummeret er allerede lagt til.', for_mange: 'Dere kan ha fire på SMS. Fjern en først.', ikke_koblet: 'Koble til telefonen først.', prov_senere: 'For mange er lagt til i dag. Prøv igjen i morgen.' };
 function SmsContacts({ st, act }) {
@@ -91,13 +112,14 @@ export default function Family({ st, stale, refresh, notifOk }) {
     ok: ['Alt bra', `Svarte klokken ${st.checkedAt}`, C.sun],
     venter: ['Ikke svart ennå', `Fristen er klokken ${st.deadline}`, C.white],
     paminnet: ['Ikke svart ennå', `Fristen gikk ut kl. ${st.deadline}. Dere får varsel kl. ${st.alertAt}.`, C.white],
-    pause: st.pausedUntil ? ['På pause', `Til og med ${nice(st.pausedUntil)}`, C.white] : ['Klar til i morgen', `Første svar ventes i morgen før kl. ${st.deadline}`, C.white],
+    pause: st.pausedUntil && st.pausedFrom <= st.day ? ['På pause', `Til og med ${longDate(st.pausedUntil)}`, C.white] : ['Klar til i morgen', `Første svar ventes i morgen før kl. ${st.deadline}`, C.white],
     ikke_koblet: ['Ikke koblet til', 'Dere får ingen varsler før telefonen er koblet til.', C.white],
   }[st.status];
   const send = async () => { setSent('venter'); try { await api.sendGreeting(msg); setMsg(''); setSent('ok'); refresh(); } catch { setSent('feil'); } };
   return <Screen>
     <View style={{ gap: 24 }}>{warn}
       <Card bg={bg} gap={4}><T size={19}>{st.seniorName} i dag</T><H size={44}>{title}</H><T size={19}>{sub}</T></Card>
+      {st.pausedFrom && st.pausedFrom > st.day ? <T size={18}>Pause fra {longDate(st.pausedFrom)} til og med {longDate(st.pausedUntil)}.</T> : null}
       {st.status === 'ikke_koblet' ? <NewPhone st={st} /> : <>
         <View style={{ gap: 10 }}><T bold size={20}>Siste sju dager</T>
           <View style={{ flexDirection: 'row', gap: 5 }}>{st.days.map((d) => <View key={d.day} accessible accessibilityLabel={`${d.day}: ${d.at ? 'svarte ' + d.at : 'ikke svart'}`} style={{ flex: 1, backgroundColor: C.white, borderRadius: 14, paddingVertical: 10, alignItems: 'center' }}>
