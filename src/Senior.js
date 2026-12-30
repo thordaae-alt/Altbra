@@ -1,13 +1,20 @@
 // Mammas side. Regler: samme spørsmål hver dag, to valg, ingen menyer, ingen rulling og ingen små knapper.
 import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { api, DEMO } from './api';
 import { Btn, C, Card, Check, Err, H, Link, Screen, T } from './ui';
 
 const list = (a) => a.length < 2 ? (a[0] ?? 'Familien') : `${a.slice(0, -1).join(', ')} og ${a[a.length - 1]}`;
-const Phone = ({ size = 34 }) => <Svg width={size} height={size} viewBox="0 0 24 24" style={{ flexShrink: 0 }}><Path fill={C.deep} d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.3 1z" /></Svg>;
+// Samme form som den gule knappen: en rund flate med et kraftig tegn i.
+const Phone = ({ size = 60 }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.deep, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+  <Svg width={size * 0.54} height={size * 0.54} viewBox="0 0 24 24"><Path fill={C.sun} d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.3 1z" /></Svg></View>;
+// iPhone spør selv «Ring 113?» før den ringer, så et feiltrykk ringer ikke av seg selv.
+const Urgent = () => <Pressable accessibilityRole="button" accessibilityLabel="Haster det? Ring 113" onPress={() => { if (!DEMO) Linking.openURL('tel:113'); }}
+  style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+  <T bold size={21}>Haster det? Ring</T>
+  <View style={{ backgroundColor: '#B3261E', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 3 }}><T bold size={25} color={C.white}>113</T></View></Pressable>;
 
 // Vises én gang, mens familien fortsatt har mammas telefon i hånden.
 function Guide({ name, onDone }) {
@@ -70,8 +77,8 @@ export default function Senior({ st, pending, onCheck, onUndo, onLeft, notifOk }
   </Screen>;
 
   if (asked === 'ok') return <Screen bg={C.white}>
-    <View style={{ gap: 22 }}><Phone size={100} /><H size={46}>Vi har bedt {names} ringe deg</H><T size={24}>Ha telefonen ved deg.</T></View>
-    <View style={{ gap: 18 }}><T bold size={24}>Haster det? Ring 113.</T><Btn big label="Tilbake" onPress={() => setAsked(null)} /></View>
+    <View style={{ gap: 22 }}><Phone size={120} /><H size={46}>Vi har bedt {names} ringe deg</H><T size={24}>Ha telefonen ved deg.</T></View>
+    <View style={{ gap: 18 }}><Urgent /><Btn big label="Tilbake" onPress={() => setAsked(null)} /></View>
   </Screen>;
 
   return <Screen center>
@@ -84,10 +91,10 @@ export default function Senior({ st, pending, onCheck, onUndo, onLeft, notifOk }
       {!notifOk ? <Err>Varsler er slått av. Be familien om hjelp.</Err> : null}
       {asked === 'feil' ? <Err>Det gikk ikke. Prøv igjen, eller ring selv.</Err> : null}
       <Pressable accessibilityRole="button" disabled={asked === 'venter'} onPress={askCall}
-        style={({ pressed }) => ({ minHeight: 88, borderRadius: 18, backgroundColor: pressed ? '#EEF3F5' : C.white, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 18, paddingVertical: 12 })}>
-        <Phone /><T size={26} style={{ flexShrink: 1 }}>{asked === 'venter' ? 'Sender ...' : 'Kan noen ringe meg?'}</T>
+        style={({ pressed }) => ({ minHeight: 92, borderRadius: 46, backgroundColor: pressed ? '#EEF3F5' : C.white, borderWidth: 4, borderColor: C.deep, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12, paddingRight: 10, paddingVertical: 10 })}>
+        <Phone /><T bold size={23} maxFontSizeMultiplier={1.3} style={{ flex: 1, letterSpacing: -0.4 }}>{asked === 'venter' ? 'Sender ...' : 'Kan noen ringe meg?'}</T>
       </Pressable>
-      <T center size={20}>Haster det? Ring 113.</T>
+      <Urgent />
     </View>
   </Screen>;
 }
