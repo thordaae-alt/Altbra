@@ -28,7 +28,7 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
   const short = (iso) => `${Number(iso.slice(8))}.${Number(iso.slice(5, 7))}.`;
   const name = st.seniorName;
   const pages = {
-    tider: ['Tidspunkter', <><Times name={name} value={times} onChange={change} />{st.timesPending ? <T size={17}>Nye tider gjelder fra neste gang {name} åpner appen.</T> : null}</>],
+    tider: ['Tidspunkter', <><T>Velg tidene som passer dere.</T><Times name={name} value={times} onChange={change} />{st.timesPending ? <T size={17}>Nye tider gjelder fra neste gang {name} åpner appen.</T> : null}</>],
     pause: [`Pause når ${name} er bortreist`, <Pause st={st} act={act} />],
     navn: ['Navn', <Names st={st} act={act} done={back} />],
     telefon: ['Telefonnumre', <Phones st={st} act={act} done={back} />],

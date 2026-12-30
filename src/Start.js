@@ -59,7 +59,8 @@ export default function Start({ onDone, first = 'velg', me = '', onCancel, onTry
       <Field label="Hva kaller du henne eller ham?" placeholder="For eksempel Mamma" value={f.senior} onChangeText={set('senior')} maxLength={40} hint={`Hos deg står det: «${f.senior.trim() || 'Mamma'} har svart»`} />
       <NameChoice own={f.own} label={f.senior} useLabel={!!f.greetLabel} onChange={set('greetLabel')} />
       <Field label={`Telefonnummeret til ${f.senior.trim() || f.own.trim() || 'den som bor alene'}`} value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" maxLength={20} hint="Så du kan ringe rett fra varselet." />
-      <View style={{ gap: 10 }}><T bold size={19}>Når skal appen spørre?</T><Times name={f.senior.trim() || f.own.trim() || 'Den som bor alene'} value={f.times} onChange={set('times')} /><T size={17} color={C.soft}>Dere kan endre tidene når som helst.</T></View>
+      <View style={{ gap: 10 }}><T bold size={19}>Når skal appen spørre?</T>
+        <T size={18}>Tidene under er bare et forslag. Trykk på et klokkeslett og velg det som passer dere. Du kan endre dem når som helst.</T><Times name={f.senior.trim() || f.own.trim() || 'Den som bor alene'} value={f.times} onChange={set('times')} /><T size={17} color={C.soft}>Dere kan endre tidene når som helst.</T></View>
       <Field label="Nabo eller venn (kan hoppes over)" placeholder="Navn" value={f.nName} onChangeText={set('nName')} maxLength={40} />
       {f.nName ? <Field label={`Telefonnummeret til ${f.nName}`} value={f.nPhone} onChangeText={set('nPhone')} keyboardType="phone-pad" maxLength={20} /> : null}
       <Err>{err}</Err>
