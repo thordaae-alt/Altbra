@@ -94,5 +94,5 @@ function DemoBar({ s, refresh }) {
 export default function App() {
   const [ok] = useFonts({ AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
   if (!ok) return null;
-  return <SafeAreaProvider><StatusBar style="auto" />{CONFIGURED ? <Main /> : <Screen><H>Appen mangler oppsett</H><T>Databaseadressen er ikke satt. Se LESMEG.</T></Screen>}</SafeAreaProvider>;
+  return <SafeAreaProvider><StatusBar style="dark" />{CONFIGURED ? <Main /> : <Screen><H>Appen mangler oppsett</H><T>Databaseadressen er ikke satt. Se LESMEG.</T></Screen>}</SafeAreaProvider>;
 }
