@@ -1,5 +1,5 @@
 // Alt bra? Kjøres hvert minutt. Finner manglende svar og sender push-varsler rett til Apple (APNs).
-// Hemmeligheter i Supabase-prosjektet Altbra: APNS_KEY_ID, APNS_TEAM_ID, APNS_KEY (innholdet i .p8-filen).
+// Hemmeligheter i Supabase-prosjektet Altbra: APNS_KEY_ID, APNS_TEAM_ID, APNS_KEY (innholdet i .p8-filen), ELKS_USER, ELKS_PASS.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const BUNDLE_ID = "no.altbra.app";
@@ -32,13 +32,38 @@ Deno.serve(async (req) => {
   const tick = await db.rpc("server_tick");
   if (tick.error) console.error("tick", tick.error); // send likevel det som ligger i kø
 
+  // SMS og push sendes hver for seg, så den ene virker selv om den andre feiler.
+  const [push, sms] = await Promise.all([sendPush(db), sendSms(db)]);
+  return Response.json({ tickOk: !tick.error, push, sms });
+});
+
+async function sendSms(db: any) {
+  const user = Deno.env.get("ELKS_USER")?.trim(), pass = Deno.env.get("ELKS_PASS")?.trim();
+  if (!user || !pass) return "mangler nøkkel";
+  const { data: rows, error } = await db.rpc("server_claim_sms");
+  if (error) { console.error("sms-kø", error); return "feil"; }
+  const sent: number[] = [];
+  for (const r of rows ?? []) {
+    try {
+      const res = await fetch("https://api.46elks.com/a1/sms", {
+        method: "POST", headers: { Authorization: "Basic " + btoa(`${user}:${pass}`) },
+        body: new URLSearchParams({ from: "Altbra", to: r.phone, message: r.body }),
+      });
+      if (res.ok) { await res.body?.cancel(); sent.push(r.id); } else console.error("46elks", res.status, await res.text());
+    } catch (e) { console.error("46elks", e); }
+  }
+  if (sent.length) await db.rpc("server_sms_sent", { p_ids: sent });
+  return sent.length;
+}
+
+async function sendPush(db: any) {
   let token: string | null = null;
   try { token = await appleToken(); } catch (e) { console.error("APNS_KEY kan ikke leses", e); }
   // Uten nøkkel hentes ikke køen, så ingen sendeforsøk brukes opp.
-  if (!token) return Response.json({ sent: 0, tickOk: !tick.error, push: "mangler nøkkel" });
+  if (!token) return "mangler nøkkel";
 
   const { data: rows, error } = await db.rpc("server_claim");
-  if (error) return new Response(error.message, { status: 500 });
+  if (error) { console.error("push-kø", error); return "feil"; }
   const sent = new Set<number>();
   await Promise.all((rows ?? []).map(async (r: any) => {
     try {
@@ -55,5 +80,5 @@ Deno.serve(async (req) => {
     } catch (e) { console.error(e); } // prøves igjen om et minutt
   }));
   if (sent.size) await db.rpc("server_sent", { p_ids: [...sent] });
-  return Response.json({ sent: sent.size, tickOk: !tick.error });
-});
+  return sent.size;
+}

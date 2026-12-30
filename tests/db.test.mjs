@@ -13,7 +13,7 @@ before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
@@ -79,6 +79,21 @@ test('familien velger tidene', async () => {
 test('ringeknappen er av fra start, og bare familien kan slå den på', async () => {
   assert.equal((await state(B)).callButton,false); await assert.rejects(as(B,'select set_call_button(true)')); await assert.rejects(as(X,'select set_call_button(true)'));
   await as(L,'select set_call_button(true)'); assert.equal((await state(B)).callButton,true); assert.equal((await state(L)).callButton,true); assert.equal((await state(L)).status,'ikke_svart');
+});
+test('SMS til dem uten appen', async () => {
+  const add=async (n,p)=>(await as(L,'select add_sms_contact($1,$2) r',[n,p])).r;
+  assert.equal(await add('Kari','912 34 567'),'ikke_klar'); assert.equal((await state(L)).smsReady,false);
+  await db.exec('update private.settings set sms_on=true');
+  assert.equal(await add('Kari','912 34 567'),'ok'); assert.equal(await add('Kari','+47 91234567'),'finnes');
+  assert.equal(await add('Fast','22334455'),'ugyldig_nummer'); assert.equal(await add('Utland','+4670123456'),'ugyldig_nummer');
+  assert.equal((await state(L)).smsContacts[0].phone,'+4791234567'); assert.equal((await state(B)).smsContacts,undefined);
+  await assert.rejects(as(B,`select add_sms_contact('x','91234568')`)); await assert.rejects(as(L,'select * from server_claim_sms()'));
+  let q=await srv('select * from server_claim_sms()'); assert.equal(q.length,1); assert.match(q[0].body,/^Line har lagt deg til/); assert.ok(q[0].body.length<=160);
+  await srv(`select server_sms_sent(array[${q[0].id}]::bigint[])`);
+  await at('2027-04-02 11:00+02'); await srv('select server_tick()'); q=await srv('select * from server_claim_sms()'); assert.equal(q.length,1); assert.match(q[0].body,/har ikke svart/); await srv(`select server_sms_sent(array[${q[0].id}]::bigint[])`);
+  await at('2027-04-02 11:31+02'); await srv('select server_tick()'); assert.equal((await srv('select * from server_claim_sms()')).length,0,'bare en SMS per dag, push purrer');
+  await as(B,`select check_in('2027-04-02')`); q=await srv('select * from server_claim_sms()'); assert.equal(q.length,1); assert.match(q[0].body,/har svart nå/);
+  await as(L,`select remove_sms_contact('${(await state(L)).smsContacts[0].id}')`); assert.equal((await state(L)).smsContacts.length,0);
 });
 test('mamma kan koble fra', async () => {
   await as(B,'select leave_circle()'); assert.equal((await state(L)).status,'ikke_koblet'); assert.equal((await state(B)).role,null);

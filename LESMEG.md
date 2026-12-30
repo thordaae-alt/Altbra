@@ -15,13 +15,13 @@ Databasen, varslingen og minuttjobben er satt opp. Anonym innlogging må være s
 GitHub → Actions → «Bygg iPhone-app» → Run workflow. Appen havner i TestFlight. Mac trengs ikke.
 
 GitHub-hemmelighet: `ASC_KEY` (innholdet i .p8-filen). Team ID, Issuer ID og Key ID står i `ios.yml`.
-Supabase-hemmeligheter (bare i prosjektet Altbra): `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_KEY`.
+Supabase-hemmeligheter (bare i prosjektet Altbra): `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_KEY`, `ELKS_USER`, `ELKS_PASS`.
+SMS slås på med `update private.settings set sms_on = true` når nøklene fra 46elks er lagt inn og prøvd.
 
 ## Test
     npm test
 
 ## Ikke laget ennå
-- SMS når push ikke kommer fram
 - Betaling
 - Oppdatering av batteri og siste kontakt når appen er lukket
 - Overvåking som sier fra hvis selve varslingen stopper

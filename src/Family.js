@@ -33,11 +33,28 @@ function Settings({ st, refresh, close }) {
       <View style={{ gap: 10 }}><T bold size={20}>Hvem får varsel?</T><T>{st.family.join(', ')}</T>
         {code ? <Card bg={C.sky}><T bold size={40} style={{ letterSpacing: 4 }}>{code.slice(0, 3)} {code.slice(3)}</T><T size={18}>Velg «Jeg har fått en kode av familien» på den andre telefonen. Koden gjelder i 15 minutter.</T></Card>
           : <Btn label="Legg til en i familien" onPress={() => act(async () => setCode(await api.createCode('family')))} />}</View>
+      {st.smsReady ? <SmsContacts st={st} act={act} /> : null}
       <NewPhone st={st} />
       {sure ? <Btn kind="clear" label="Ja, koble meg fra og slett" onPress={() => act(async () => { await api.leave(); close(); })} /> : <Link label="Koble meg fra" onPress={() => setSure(true)} />}
     </View>
     <Btn big kind="dark" label="Ferdig" onPress={done} />
   </Screen>;
+}
+const SMS_ERR = { ugyldig_nummer: 'Skriv et norsk mobilnummer med åtte siffer.', finnes: 'Nummeret er allerede lagt til.', for_mange: 'Dere kan ha fire på SMS. Fjern en først.', ikke_koblet: 'Koble til telefonen først.', prov_senere: 'For mange er lagt til i dag. Prøv igjen i morgen.' };
+function SmsContacts({ st, act }) {
+  const [open, setOpen] = useState(false); const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [err, setErr] = useState(null); const [busy, setBusy] = useState(false);
+  const add = async () => {
+    setErr(null); setBusy(true);
+    const ok = await act(async () => { const r = await api.addSms(name.trim(), phone); if (r !== 'ok') { setErr(SMS_ERR[r] ?? 'Det gikk ikke. Prøv igjen.'); return; } setName(''); setPhone(''); setOpen(false); });
+    if (!ok) setErr('Det gikk ikke. Sjekk nettet.'); setBusy(false);
+  };
+  return <View style={{ gap: 12 }}><T bold size={20}>SMS til søsken og naboer</T><T size={17} color={C.soft}>Valgfritt. De trenger ikke appen.</T>
+    {st.smsContacts.map((k) => <View key={k.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <View style={{ flex: 1 }}><T bold size={19}>{k.name}</T><T size={17} color={C.soft}>{k.phone.replace(/^\+47(\d{3})(\d{2})(\d{3})$/, '$1 $2 $3')}</T></View>
+      <Link label="Fjern" onPress={() => act(() => api.removeSms(k.id))} /></View>)}
+    {open ? <Card bg={C.sky} gap={14}><Field label="Navn" value={name} onChangeText={setName} maxLength={40} /><Field label="Mobilnummer" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={16} hint={`Får en SMS nå, og hvis ${st.seniorName} ikke svarer en dag.`} />
+      <Err>{err}</Err><Btn kind="dark" busy={busy} disabled={!name.trim() || !phone.trim()} label="Legg til" onPress={add} /><Link label="Avbryt" onPress={() => setOpen(false)} /></Card>
+      : st.smsContacts.length < 4 ? <Btn label="Legg til søsken eller nabo" onPress={() => setOpen(true)} /> : null}</View>;
 }
 function NewPhone({ st }) {
   const [code, setCode] = useState(null); const [err, setErr] = useState(null);
