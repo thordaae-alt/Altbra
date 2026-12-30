@@ -77,3 +77,4 @@ if (MODE === 'side' || MODE === 'alt') {
   const bld = builds.find((x) => x.attributes.processingState === 'VALID' && Number(x.attributes.version) >= Number(process.env.BYGG || 9)); if (bld) await step(`bygg ${bld.attributes.version}`, () => api('PATCH', `/v1/appStoreVersions/${v.id}/relationships/build`, { data: { type: 'builds', id: bld.id } })); else console.log('    ingen ferdig versjon å knytte til ennå');
 }
 console.log(bad ? `${bad} steg feilet` : 'Alt gikk bra');
+if (MODE === 'side') for (const u of (await get(`/v1/apps/${app.id}/buildUploads?limit=5&sort=-uploadedDate`).catch((e) => ({ data: [{ attributes: e.message }] }))).data) console.log('    opplasting', JSON.stringify(u.attributes));
