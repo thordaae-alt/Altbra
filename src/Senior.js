@@ -1,4 +1,5 @@
-// Mammas side. Regler: samme spørsmål hver dag, to valg, ingen menyer, ingen rulling og ingen små knapper.
+// Mammas side. Regler: samme spørsmål hver dag, én knapp, ingen menyer, og ingenting hun kan gjøre galt.
+// «Kan noen ringe meg?» vises bare hvis de pårørende har slått den på.
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -29,7 +30,8 @@ function Guide({ name, onDone }) {
       {step(1, 'Gå til hjemskjermen, og hold fingeren på Alt bra? til ikonene rister.')}
       {step(2, 'Dra den gule appen ned i raden nederst. Er raden full, dra ut en annen først.')}
       {step(3, 'Sjekk at lyden er på, og at varsler er tillatt.')}
-      {step(4, `Åpne appen igjen, og la ${name} trykke på den gule knappen selv.`)}
+      {step(4, `Øv sammen: La ${name} trykke på den gule knappen, og vis at ingenting farlig skjer.`)}
+      {step(5, `Avtal dette: Går det bra, trykker du på den gule. Gjør det ikke det, lar du være, så ringer vi. Haster det, ringer du 113.`)}
     </View>
     <Btn big kind="sun" label="Ferdig" onPress={onDone} />
   </Screen>;
@@ -64,17 +66,23 @@ export default function Senior({ st, pending, onCheck, onUndo, onLeft, notifOk }
   if (about) return <About names={names} onClose={() => setAbout(false)} onLeft={onLeft} />;
 
   if (pending) return <Screen bg={C.white}>
-    <View style={{ gap: 20 }}><H size={46}>Svaret er ikke sendt</H><T size={24}>Telefonen har ikke nett. Ring {st.family[0] ?? 'familien'} i stedet.</T></View>
-    <Btn big kind="sun" label="Prøv igjen" onPress={onCheck} />
+    <View style={{ gap: 20 }}><H size={44}>Telefonen har ikke nett</H><T size={24}>Du har ikke gjort noe galt. Svaret er ikke sendt ennå, men vi prøver igjen selv.</T><T size={24}>Vil du være sikker, kan du ringe {st.family[0] ?? 'familien'}.</T></View>
+    <Btn big kind="sun" label="Prøv igjen nå" onPress={onCheck} />
   </Screen>;
 
   if (st.status === 'ok') return <Screen bg={C.sun}>
     <View style={{ gap: 22 }}><Check size={130} /><H size={52}>Takk, {st.seniorName}</H><T size={25}>{names} vet at du har det bra.</T><T size={25}>Du er ferdig for i dag.</T></View>
     <View style={{ gap: 18 }}>
       {st.greeting ? <Card><T size={19}>Hilsen fra {st.greetingFrom}</T><T bold size={24}>{st.greeting}</T></Card> : null}
-      {st.canUndo ? <Btn kind="clear" label="Jeg trykket feil" onPress={onUndo} />
+      {st.canUndo ? <Pressable accessibilityRole="button" onPress={onUndo} style={{ minHeight: 60, justifyContent: 'center', gap: 2 }}>
+        <T center size={19}>Trykket du ved et uhell? Det går helt fint.</T><T center bold size={19} style={{ textDecorationLine: 'underline' }}>Ta det tilbake</T></Pressable>
         : <Pressable accessibilityRole="button" onPress={() => setAbout(true)} style={{ minHeight: 48, justifyContent: 'center' }}><T center size={18}>Om appen</T></Pressable>}
     </View>
+  </Screen>;
+
+  if (asked === 'spor') return <Screen bg={C.white}>
+    <View style={{ gap: 22 }}><Phone size={120} /><H size={46}>Skal vi be {names} ringe deg?</H></View>
+    <View style={{ gap: 16 }}><Btn big kind="sun" label="Ja" onPress={askCall} /><Btn big label="Nei" onPress={() => setAsked(null)} /></View>
   </Screen>;
 
   if (asked === 'ok') return <Screen bg={C.white}>
@@ -90,11 +98,11 @@ export default function Senior({ st, pending, onCheck, onUndo, onLeft, notifOk }
     </Pressable>
     <View style={{ alignSelf: 'stretch', gap: 14 }}>
       {!notifOk ? <Err>Varsler er slått av. Be familien om hjelp.</Err> : null}
-      {asked === 'feil' ? <Err>Det gikk ikke. Prøv igjen, eller ring selv.</Err> : null}
-      <Pressable accessibilityRole="button" disabled={asked === 'venter'} onPress={askCall}
+      {asked === 'feil' ? <Card><T bold size={21}>Vi fikk ikke sendt beskjeden. Du har ikke gjort noe galt. Ring {st.family[0] ?? 'familien'} selv.</T></Card> : null}
+      {st.callButton ? <Pressable accessibilityRole="button" disabled={asked === 'venter'} onPress={() => setAsked('spor')}
         style={({ pressed }) => ({ minHeight: 92, borderRadius: 46, backgroundColor: pressed ? '#EEF3F5' : C.white, borderWidth: 4, borderColor: C.deep, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12, paddingRight: 10, paddingVertical: 10 })}>
         <Phone /><T bold size={23} maxFontSizeMultiplier={1.3} style={{ flex: 1, letterSpacing: -0.4 }}>{asked === 'venter' ? 'Sender ...' : 'Kan noen ringe meg?'}</T>
-      </Pressable>
+      </Pressable> : null}
     </View>
   </Screen>;
 }

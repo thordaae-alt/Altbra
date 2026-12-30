@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Switch, View } from 'react-native';
 import { api } from './api';
 import { Btn, C, Card, Err, Field, H, Link, Screen, T, Times } from './ui';
 
@@ -10,7 +10,7 @@ const nice = (iso) => iso.split('-').reverse().slice(0, 2).join('.');
 
 function Settings({ st, refresh, close }) {
   const [code, setCode] = useState(null); const [err, setErr] = useState(null); const [sure, setSure] = useState(false);
-  const [times, setTimes] = useState(st.times); const wait = useRef(null); const latest = useRef(null);
+  const [callBtn, setCallBtn] = useState(st.callButton); const [times, setTimes] = useState(st.times); const wait = useRef(null); const latest = useRef(null);
   // Lagres når man har sluttet å trykke, og alltid når siden lukkes.
   const save = () => { clearTimeout(wait.current); const t = latest.current; latest.current = null; return t ? act(() => api.setTimes(t)) : null; };
   const change = (t) => { setTimes(t); latest.current = t; clearTimeout(wait.current); wait.current = setTimeout(save, 1200); };
@@ -25,6 +25,11 @@ function Settings({ st, refresh, close }) {
         {st.pausedUntil ? <Btn label={`Pause til og med ${nice(st.pausedUntil)}. Start igjen`} onPress={() => act(() => api.setPause(null))} />
           : <View style={{ flexDirection: 'row', gap: 10 }}>{[['I dag', 0], ['3 dager', 2], ['1 uke', 6]].map(([l, n]) => <View key={l} style={{ flex: 1 }}><Btn label={l} onPress={() => act(() => api.setPause(plusDays(st.day, n)))} /></View>)}</View>}
         <T size={17} color={C.soft}>Dere får ingen varsler i pausen.</T></View>
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}><T bold size={20} style={{ flex: 1 }}>Vis «Kan noen ringe meg?»</T>
+          <Switch accessibilityLabel="Vis knappen Kan noen ringe meg" value={callBtn} trackColor={{ true: C.deep, false: C.line }} thumbColor={C.white} activeThumbColor={C.white}
+            onValueChange={async (v) => { setCallBtn(v); if (!await act(() => api.setCallButton(v))) setCallBtn(!v); }} /></View>
+        <T size={17} color={C.soft}>En ekstra knapp hos {st.seniorName}. Uten den ser {st.seniorName} bare «Alt bra», og det er enklest.</T></View>
       <View style={{ gap: 10 }}><T bold size={20}>Hvem får varsel?</T><T>{st.family.join(', ')}</T>
         {code ? <Card bg={C.sky}><T bold size={40} style={{ letterSpacing: 4 }}>{code.slice(0, 3)} {code.slice(3)}</T><T size={18}>Velg «Jeg har fått en kode av familien» på den andre telefonen. Koden gjelder i 15 minutter.</T></Card>
           : <Btn label="Legg til en i familien" onPress={() => act(async () => setCode(await api.createCode('family')))} />}</View>

@@ -13,7 +13,7 @@ before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  for (const f of ['0001_altbra', '0003_tider']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
@@ -75,6 +75,10 @@ test('familien velger tidene', async () => {
   await as(B,'select heartbeat(50)'); s=await state(B); assert.equal(s.morning,'07.15'); assert.equal(s.deadline,'09.00'); assert.equal(s.alertAt,'11.00'); assert.equal(s.timesPending,false);
   await at('2027-04-01 10:59+02'); assert.equal((await srv('select server_tick() n'))[0].n,0);
   await at('2027-04-01 11:00+02'); assert.equal((await srv('select server_tick() n'))[0].n,1);
+});
+test('ringeknappen er av fra start, og bare familien kan slå den på', async () => {
+  assert.equal((await state(B)).callButton,false); await assert.rejects(as(B,'select set_call_button(true)')); await assert.rejects(as(X,'select set_call_button(true)'));
+  await as(L,'select set_call_button(true)'); assert.equal((await state(B)).callButton,true); assert.equal((await state(L)).callButton,true); assert.equal((await state(L)).status,'ikke_svart');
 });
 test('mamma kan koble fra', async () => {
   await as(B,'select leave_circle()'); assert.equal((await state(L)).status,'ikke_koblet'); assert.equal((await state(B)).role,null);

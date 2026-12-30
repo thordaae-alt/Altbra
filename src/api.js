@@ -48,6 +48,7 @@ function createLive() {
     requestCall: () => call('request_call'),
     takeAlert: () => call('take_alert'),
     setTimes: (t) => call('set_times', times(t)),
+    setCallButton: (on) => call('set_call_button', { p_on: on }),
     setPause: (d) => call('set_pause', { p_until: d }),
     sendGreeting: (t) => call('send_greeting', { p_text: t }),
     savePushToken: (t) => call('save_push_token', { p_token: t }),

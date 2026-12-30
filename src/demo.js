@@ -1,6 +1,6 @@
 // Demo uten server: alt ligger i minnet. Brukes bare når EXPO_PUBLIC_DEMO=1.
 export function createDemo() {
-  const s = { role: 'senior', now: '08.12', senior: 'Bjørg', morning: '08.00', deadline: '10.00', alert: '10.30', at: null, late: false, handled: null, greeting: 'God morgen, mamma! Vi kommer på besøk lørdag.', from: 'Line', pause: null };
+  const s = { role: 'senior', now: '08.12', senior: 'Bjørg', morning: '08.00', deadline: '10.00', alert: '10.30', at: null, late: false, handled: null, greeting: 'God morgen, mamma! Vi kommer på besøk lørdag.', from: 'Line', pause: null, callButton: false };
   const day = '2026-12-30';
   const status = () => s.pause ? 'pause' : s.at ? 'ok' : s.now < s.deadline ? 'venter' : s.now < s.alert ? 'paminnet' : 'ikke_svart';
   const ok = async () => 'ok';
@@ -10,7 +10,7 @@ export function createDemo() {
     getState: async () => {
       if (!s.role) return { role: null };
       const st = status();
-      const base = { role: s.role, status: st, day, seniorName: s.role === 'senior' ? s.senior : 'Mamma', deadline: s.deadline, morning: s.morning, alertAt: s.alert, timesPending: false, pausedUntil: s.pause, checkedAt: s.at, canUndo: !!s.at, family: ['Line', 'Anders'], greeting: s.greeting, greetingFrom: s.from };
+      const base = { role: s.role, status: st, day, seniorName: s.role === 'senior' ? s.senior : 'Mamma', deadline: s.deadline, morning: s.morning, alertAt: s.alert, timesPending: false, pausedUntil: s.pause, checkedAt: s.at, canUndo: !!s.at, family: ['Line', 'Anders'], greeting: s.greeting, greetingFrom: s.from, callButton: s.callButton };
       if (s.role === 'senior') return base;
       const old = ['08.20', '08.05', '10.09', '08.47', '08.15', '08.31'];
       return { ...base, me: 'Line', times: { morning: s.morning, deadline: s.deadline, alert: s.alert }, seniorPhone: null, neighbourName: 'Kari', neighbourPhone: null, handledBy: s.handled, lastAnswer: '29.12 kl. 08.31',
@@ -25,6 +25,7 @@ export function createDemo() {
     leave: async () => { s.role = null; },
     takeAlert: async () => { s.handled = 'Line'; },
     setTimes: async (t) => { Object.assign(s, t); },
+    setCallButton: async (on) => { s.callButton = on; },
     setPause: async (d) => { s.pause = d; },
     sendGreeting: async (t) => { s.greeting = t; s.from = 'Line'; },
   };
