@@ -59,7 +59,7 @@ function Scene() {
 const Press = () => <G>
   <Circle cx={44} cy={44} r={34} fill={C.white} /><Circle cx={44} cy={44} r={28} fill={C.sun} />
   <Path d="M31 41 L40 50 L56 31" fill="none" stroke={C.ink} strokeWidth={6.5} strokeLinecap="round" strokeLinejoin="round" />
-  <G transform="rotate(-28 66 78)"><Path d="M58 60 a7 7 0 0 1 14 0 V80 h13 q9 0 9 10 V120 H52 V96 L46 86 q-2 -7 6 -7 l6 5 Z" fill={C.white} stroke={C.ink} strokeWidth={3.5} strokeLinejoin="round" /></G>
+  <G transform="rotate(-28 66 78)"><Path d="M58 60 a7 7 0 0 1 14 0 V80 h13 q9 0 9 10 V120 H52 V96 L46 86 q-2 -7 6 -7 l6 5 Z" fill={C.deep} stroke={C.white} strokeWidth={3.5} strokeLinejoin="round" /></G>
 </G>;
 const Notified = () => <G>
   <Rect x={22} y={9} width={46} height={84} rx={9} fill={C.ink} /><Rect x={27} y={16} width={36} height={68} rx={4} fill={C.white} />
