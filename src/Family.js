@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { api, DEMO } from './api';
@@ -128,6 +128,8 @@ function NewPhone({ st, auto }) {
 export default function Family({ st, stale, refresh, notifOk }) {
   const [settings, setSettings] = useState(null); const [sel, setSel] = useState(null); const inset = useSafeAreaInsets(); const [msg, setMsg] = useState(''); const [sent, setSent] = useState(null);
   if (settings) return <Settings st={st} refresh={refresh} first={settings === 'meny' ? null : settings} close={() => setSettings(null)} />;
+  // Åpner Meldinger med ferdig tekst. Den sendes fra egen telefon, og først når man trykker på send.
+  const sms = (n, text) => DEMO ? null : Linking.openURL(`sms:${n.replace(/[^\d+]/g, '')}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(text)}`);
   const call = (n) => DEMO ? null : Linking.openURL(`tel:${n.replace(/[^\d+]/g, '')}`);
   const warn = <>{stale ? <Err>{stale === 'nei' ? 'Får ikke oppdatert.' : `Ikke oppdatert siden klokken ${stale}.`} Telefonen din har ikke kontakt.</Err> : null}
     {!notifOk ? <Err>Varsler er slått av. Du får ikke beskjed hvis {st.seniorName} ikke svarer.</Err> : null}</>;
@@ -140,7 +142,9 @@ export default function Family({ st, stale, refresh, notifOk }) {
       <T bold size={19}>{st.handledBy ? (st.handledBy === st.me ? 'Du følger opp.' : `${st.handledBy} følger opp.`) : 'Ingen følger opp ennå.'}</T></View>
     <View style={{ gap: 12 }}>
       {st.seniorPhone ? <Btn big kind="dark" label={`Ring ${st.seniorName}`} onPress={() => call(st.seniorPhone)} /> : <Btn big kind="dark" label="Legg inn telefonnummeret" onPress={() => setSettings('telefon')} />}
-      {st.neighbourPhone ? <Btn label={`Ring ${st.neighbourName}`} onPress={() => call(st.neighbourPhone)} /> : null}
+      {st.neighbourPhone ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        <View style={{ flexGrow: 1, flexBasis: 130 }}><Btn label={`Ring ${st.neighbourName}`} onPress={() => call(st.neighbourPhone)} /></View>
+        <View style={{ flexGrow: 1, flexBasis: 130 }}><Btn label={`SMS til ${st.neighbourName}`} onPress={() => sms(st.neighbourPhone, `Hei, ${st.neighbourName}! ${st.ownName} har ikke svart i Alt bra-appen i dag. Har du mulighet til å stikke innom og se om alt er bra? Hilsen ${st.me}`)} /></View></View> : null}
       {!st.handledBy ? <Btn label="Jeg følger opp" onPress={async () => { try { await api.takeAlert(); } finally { refresh(); } }} /> : null}
       <Link label={`Er ${st.seniorName} bortreist? Sett på pause`} onPress={() => setSettings('pause')} />
       <T size={18}>Ring 113 hvis du tror det er fare for liv. Appen varsler ikke nødetatene.</T></View>
@@ -156,7 +160,7 @@ export default function Family({ st, stale, refresh, notifOk }) {
   const send = async () => { setSent('venter'); try { await api.sendGreeting(msg); setMsg(''); setSent('ok'); refresh(); } catch { setSent('feil'); } };
   const ok = st.status === 'ok'; const day = st.days.find((d) => d.day === sel) ?? st.days[st.days.length - 1];
   const said = (d) => d.at ? `svarte klokken ${d.at}` : d.day === st.day ? 'ikke svart ennå' : 'ikke svart';
-  return <ScrollView bounces={false} keyboardShouldPersistTaps="handled" style={{ backgroundColor: C.sky }} contentContainerStyle={{ flexGrow: 1, paddingBottom: inset.bottom + 24 }}>
+  return <ScrollView bounces={false} automaticallyAdjustKeyboardInsets keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" style={{ backgroundColor: C.sky }} contentContainerStyle={{ flexGrow: 1, paddingBottom: inset.bottom + 24 }}>
     <View style={{ backgroundColor: ok ? C.sun : C.white, paddingTop: inset.top + 16 }}>
       <View style={{ width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: 24 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><T bold size={21}>{st.seniorName} i dag</T>

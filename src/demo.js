@@ -1,6 +1,6 @@
 // Demo uten server: alt ligger i minnet. Brukes bare når EXPO_PUBLIC_DEMO=1.
 export function createDemo() {
-  const s = { role: 'senior', now: '08.12', senior: 'Bjørg', label: 'Mamma', greet: false, morning: '08.00', deadline: '10.00', alert: '10.30', at: null, late: false, handled: null, greeting: 'God morgen, mamma! Vi kommer på besøk lørdag.', from: 'Line', from_: null, pause: null, phone: '400 00 000', nName: 'Kari', nPhone: '', callButton: false, sms: [] };
+  const s = { role: 'senior', now: '08.12', senior: 'Bjørg', label: 'Mamma', greet: false, morning: '08.00', deadline: '10.00', alert: '10.30', at: null, late: false, handled: null, greeting: 'God morgen, mamma! Vi kommer på besøk lørdag.', from: 'Line', from_: null, pause: null, phone: '400 00 000', nName: 'Kari', nPhone: '400 00 001', callButton: false, sms: [] };
   const day = '2026-12-30';
   const status = () => s.pause && s.from_ <= day ? 'pause' : s.at ? 'ok' : s.now < s.deadline ? 'venter' : s.now < s.alert ? 'paminnet' : 'ikke_svart';
   const ok = async () => 'ok';
