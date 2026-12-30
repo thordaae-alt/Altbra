@@ -49,7 +49,7 @@ export default function Start({ onDone }) {
   }
   return <Screen bg={C.white}>
     <View style={{ gap: 24 }}>
-      <H>Hvem vil du følge med på?</H>
+      <H>Hvem er du pårørende til?</H>
       <Field label="Hva heter du?" value={f.me} onChangeText={set('me')} maxLength={40} />
       <Field label="Hva heter den som bor alene?" placeholder="For eksempel Bjørg" value={f.own} onChangeText={set('own')} maxLength={40} />
       <Field label="Hva kaller du henne eller ham?" placeholder="For eksempel Mamma" value={f.senior} onChangeText={set('senior')} maxLength={40} hint={`Hos deg står det: «${f.senior.trim() || 'Mamma'} har svart»`} />

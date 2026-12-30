@@ -84,7 +84,7 @@ export default function Welcome({ go }) {
       <View style={{ gap: 12 }}>
         <H center size={27} style={{ marginBottom: 4 }}>Hvem skal bruke denne telefonen?</H>
         <Choice title="Jeg bor alene" sub="og skal svare hver dag" onPress={() => go('senior')}><Press /></Choice>
-        <Choice title="Jeg er pårørende" sub="og vil følge med på noen" onPress={() => go('familie')}><Notified /></Choice>
+        <Choice title="Jeg er pårørende" sub="og vil vite at alt er bra" onPress={() => go('familie')}><Notified /></Choice>
         <View style={{ alignItems: 'center' }}><Link label="Bli med i en familie som er i gang" onPress={() => go('kode')} /></View>
       </View>
       <T center size={16} color={C.soft}>Alt bra? er ikke en trygghetsalarm. Ring 113 når det er fare for liv.</T>
