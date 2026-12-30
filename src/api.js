@@ -11,6 +11,8 @@ export const CONFIGURED = DEMO || (url === ALTBRA_URL && !!key);
 
 export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
 
+const times = (t) => ({ p_morning: t.morning.replace('.', ':'), p_deadline: t.deadline.replace('.', ':'), p_alert: t.alert.replace('.', ':') });
+
 function createLive() {
   const db = createClient(url, key, {
     auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
@@ -37,7 +39,7 @@ function createLive() {
   return {
     today,
     getState: () => call('get_state'),
-    createCircle: (f) => call('create_circle', { p_my_name: f.me, p_senior_name: f.senior, p_deadline: f.deadline.replace('.', ':'), p_senior_phone: f.phone, p_neighbour_name: f.nName, p_neighbour_phone: f.nPhone }),
+    createCircle: (f) => call('create_circle', { p_my_name: f.me, p_senior_name: f.senior, ...times(f.times), p_senior_phone: f.phone, p_neighbour_name: f.nName, p_neighbour_phone: f.nPhone }),
     createCode: (role) => call('create_code', { p_role: role }),
     join: (code, name, consent) => call('join_with_code', { p_code: code, p_name: name, p_consent: consent }),
     checkIn: (day, battery) => call('check_in', { p_day: day, p_battery: battery }),
@@ -45,7 +47,7 @@ function createLive() {
     heartbeat: (battery) => call('heartbeat', { p_battery: battery }),
     requestCall: () => call('request_call'),
     takeAlert: () => call('take_alert'),
-    setDeadline: (t) => call('set_deadline', { p_deadline: t.replace('.', ':') }),
+    setTimes: (t) => call('set_times', times(t)),
     setPause: (d) => call('set_pause', { p_until: d }),
     sendGreeting: (t) => call('send_greeting', { p_text: t }),
     savePushToken: (t) => call('save_push_token', { p_token: t }),

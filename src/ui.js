@@ -32,11 +32,29 @@ export function Field({ label, hint, ...p }) {
     {hint ? <T size={17} color={C.soft}>{hint}</T> : null}</View>;
 }
 export const Err = ({ children }) => children ? <View accessibilityLiveRegion="assertive" style={{ backgroundColor: C.alarm, borderRadius: 16, padding: 16 }}><T bold size={19}>{children}</T></View> : null;
-export function Times({ value, onPick }) {
-  return <View style={{ flexDirection: 'row', gap: 10 }}>{['09.00', '10.00', '11.00'].map((t) => {
-    const on = t === value;
-    return <Pressable key={t} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => onPick(t)} style={[s.btn, { flex: 1, minHeight: 58, borderColor: C.ink, backgroundColor: on ? C.sun : C.white }]}><T bold size={19}>{t}</T></Pressable>;
-  })}</View>;
+const min = (t) => { const [h, m] = t.split('.').map(Number); return h * 60 + m; };
+const txt = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}.${String(n % 60).padStart(2, '0')}`;
+// Tre klokkeslett i rekkefølge. Knappene stopper der tidene ikke lenger henger sammen.
+export function Times({ value, onChange, name }) {
+  const m = min(value.morning), d = min(value.deadline), a = min(value.alert);
+  const row = (key, label, now, low, high) => {
+    const step = (n) => {
+      const t = now + n; const v = { ...value, [key]: txt(t) };
+      if (key === 'deadline') v.alert = txt(Math.min(23 * 60, a + n)); // behold avstanden til varselet
+      onChange(v);
+    };
+    const B = ({ n, ok }) => <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${n < 0 ? 'tidligere' : 'senere'}`} disabled={!ok} onPress={() => step(n)}
+      style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.deep, opacity: ok ? 1 : 0.25, alignItems: 'center', justifyContent: 'center' }}><T bold size={28} color={C.white} maxFontSizeMultiplier={1.1}>{n < 0 ? '−' : '+'}</T></Pressable>;
+    return <View style={{ backgroundColor: C.sky, borderRadius: 20, padding: 16, gap: 8 }}>
+      <T size={18}>{label}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <B n={-15} ok={now - 15 >= low} /><T bold size={34} accessibilityLiveRegion="polite">{txt(now)}</T><B n={15} ok={now + 15 <= high} /></View></View>;
+  };
+  return <View style={{ gap: 10 }}>
+    {row('morning', `${name} får spørsmålet`, m, 5 * 60, d)}
+    {row('deadline', `${name} får en påminnelse`, d, m, 22 * 60 + 45)}
+    {row('alert', 'Dere får varsel', a, d + 15, Math.min(23 * 60, d + 240))}
+  </View>;
 }
 const s = StyleSheet.create({
   btn: { borderWidth: 2, borderRadius: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8 },

@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from '@expo-google-fonts/atkinson-hyperlegible';
 import { api, CONFIGURED, DEMO } from './src/api';
-import { battery, planReminders, setupNotifications } from './src/phone';
+import { battery, onQuickAnswer, planReminders, setupNotifications } from './src/phone';
 import Start from './src/Start';
 import Senior from './src/Senior';
 import Family from './src/Family';
@@ -36,7 +36,9 @@ function Main() {
           if (r === 'ok' || r === 'feil_dag') await markPending(null);
         }
       }
-      const s = await api.getState();
+      let s = await api.getState();
+      // Hent nye tidspunkter fra familien før påminnelsene planlegges.
+      if (s.role === 'senior' && s.timesPending) { await api.heartbeat(level); s = await api.getState(); }
       setSt(s); setStale(null); lastOk.current = clock(); await store.set('state', s);
       if (s.role === 'senior') api.heartbeat(level).catch(() => {});
       if (s.role) {
@@ -64,13 +66,17 @@ function Main() {
   const check = async () => { await markPending(api.today()); while (busy.current) await new Promise((r) => setTimeout(r, 50)); await refresh(); };
   const undo = async () => { try { await api.undo(); } catch {} refresh(); };
   const [sending, setSending] = useState(false);
+  const answer = useRef(null);
   const onCheck = async () => { setSending(true); try { await check(); } finally { setSending(false); } };
+
+  answer.current = onCheck;
+  useEffect(() => onQuickAnswer(async () => { const c = await store.get('state'); if (c?.role === 'senior') answer.current(); }), []);
 
   if (st === undefined || sending) return <View style={{ flex: 1, backgroundColor: C.sun, alignItems: 'center', justifyContent: 'center', gap: 16 }}><ActivityIndicator size="large" color={C.ink} /><T bold size={24}>{sending ? 'Sender svaret' : 'Alt bra?'}</T></View>;
   if (st === null) return <Screen><H>Får ikke kontakt</H><T size={21}>Sjekk at telefonen har nett, og prøv igjen.</T><Btn big kind="sun" label="Prøv igjen" onPress={refresh} /></Screen>;
   return <>
     {DEMO ? <DemoBar s={api.demo} refresh={refresh} st={st} /> : null}
-    <View style={{ flex: 1 }}>{!st.role ? <Start onDone={async () => { if (DEMO) api.demo.role = 'family'; await refresh(); }} />
+    <View style={{ flex: 1 }}>{!st.role ? <Start onDone={refresh} />
       : st.role === 'senior' ? <Senior st={st} pending={pending} onCheck={onCheck} onUndo={undo} onLeft={refresh} notifOk={notifOk} />
         : <Family st={st} stale={stale} refresh={refresh} notifOk={notifOk} />}</View>
   </>;

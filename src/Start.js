@@ -12,7 +12,7 @@ const MSG = {
 
 export default function Start({ onDone }) {
   const [step, setStep] = useState('velg');
-  const [f, setF] = useState({ me: '', senior: '', phone: '', nName: '', nPhone: '', deadline: '10.00', code: '' });
+  const [f, setF] = useState({ me: '', senior: '', phone: '', nName: '', nPhone: '', times: { morning: '08.00', deadline: '10.00', alert: '10.30' }, code: '' });
   const [err, setErr] = useState(null); const [busy, setBusy] = useState(false);
   const set = (k) => (v) => setF((x) => ({ ...x, [k]: v }));
   const go = (s) => { setErr(null); setStep(s); };
@@ -59,7 +59,7 @@ export default function Start({ onDone }) {
       <Field label="Hva heter du?" value={f.me} onChangeText={set('me')} maxLength={40} />
       <Field label="Hva kaller du den som bor alene?" placeholder="For eksempel Mamma" value={f.senior} onChangeText={set('senior')} maxLength={40} hint="Dette navnet vises også på telefonen til den som svarer." />
       <Field label="Telefonnummeret deres" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" maxLength={20} hint="Så du kan ringe rett fra varselet." />
-      <View style={{ gap: 8 }}><T bold size={19}>Når skal svaret senest komme?</T><Times value={f.deadline} onPick={set('deadline')} /><T size={17} color={C.soft}>Dere får varsel 30 minutter etter dette.</T></View>
+      <View style={{ gap: 10 }}><T bold size={19}>Når skal det skje?</T><Times name={f.senior.trim() || 'Den som bor alene'} value={f.times} onChange={set('times')} /><T size={17} color={C.soft}>Dere kan endre tidene når som helst.</T></View>
       <Field label="Nabo eller venn (kan hoppes over)" placeholder="Navn" value={f.nName} onChangeText={set('nName')} maxLength={40} />
       {f.nName ? <Field label={`Telefonnummeret til ${f.nName}`} value={f.nPhone} onChangeText={set('nPhone')} keyboardType="phone-pad" maxLength={20} /> : null}
       <Err>{err}</Err>

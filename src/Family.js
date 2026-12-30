@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { api } from './api';
 import { Btn, C, Card, Err, Field, H, Link, Screen, T, Times } from './ui';
@@ -10,11 +10,17 @@ const nice = (iso) => iso.split('-').reverse().slice(0, 2).join('.');
 
 function Settings({ st, refresh, close }) {
   const [code, setCode] = useState(null); const [err, setErr] = useState(null); const [sure, setSure] = useState(false);
-  const act = async (fn) => { setErr(null); try { await fn(); await refresh(); } catch { setErr('Det ble ikke lagret. Sjekk nettet og prøv igjen.'); } };
+  const [times, setTimes] = useState(st.times); const wait = useRef(null); const latest = useRef(null);
+  // Lagres når man har sluttet å trykke, og alltid når siden lukkes.
+  const save = () => { clearTimeout(wait.current); const t = latest.current; latest.current = null; return t ? act(() => api.setTimes(t)) : null; };
+  const change = (t) => { setTimes(t); latest.current = t; clearTimeout(wait.current); wait.current = setTimeout(save, 1200); };
+  const done = async () => { if (await save() !== false) close(); };
+  const act = async (fn) => { setErr(null); try { await fn(); await refresh(); return true; } catch { setErr('Det ble ikke lagret. Sjekk nettet og prøv igjen.'); return false; } };
   return <Screen bg={C.white}>
     <View style={{ gap: 28 }}>
       <H>Innstillinger</H><Err>{err}</Err>
-      <View style={{ gap: 10 }}><T bold size={20}>Når skal {st.seniorName} senest svare?</T><Times value={st.deadline} onPick={(t) => act(() => api.setDeadline(t))} /><T size={17} color={C.soft}>Dere får varsel klokken {st.alertAt}.</T></View>
+      <View style={{ gap: 10 }}><T bold size={20}>Tidspunkter</T><Times name={st.seniorName} value={times} onChange={change} />
+        {st.timesPending ? <T size={17}>Nye tider gjelder fra neste gang {st.seniorName} åpner appen.</T> : null}</View>
       <View style={{ gap: 10 }}><T bold size={20}>Pause når {st.seniorName} er bortreist</T>
         {st.pausedUntil ? <Btn label={`Pause til og med ${nice(st.pausedUntil)}. Start igjen`} onPress={() => act(() => api.setPause(null))} />
           : <View style={{ flexDirection: 'row', gap: 10 }}>{[['I dag', 0], ['3 dager', 2], ['1 uke', 6]].map(([l, n]) => <View key={l} style={{ flex: 1 }}><Btn label={l} onPress={() => act(() => api.setPause(plusDays(st.day, n)))} /></View>)}</View>}
@@ -25,7 +31,7 @@ function Settings({ st, refresh, close }) {
       <NewPhone st={st} />
       {sure ? <Btn kind="clear" label="Ja, koble meg fra og slett" onPress={() => act(async () => { await api.leave(); close(); })} /> : <Link label="Koble meg fra" onPress={() => setSure(true)} />}
     </View>
-    <Btn big kind="dark" label="Ferdig" onPress={close} />
+    <Btn big kind="dark" label="Ferdig" onPress={done} />
   </Screen>;
 }
 function NewPhone({ st }) {

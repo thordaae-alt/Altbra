@@ -13,11 +13,11 @@ before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  await db.exec(fs.readFileSync(new URL('../supabase/migrations/0001_altbra.sql', import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
-  await as(L,`select create_circle('Line','Mamma','10:00','99999999')`);
+  await as(L,`select create_circle('Line','Mamma','08:00','10:00','10:30','99999999')`);
   const code=(await as(L,`select create_code('senior') c`)).c; assert.match(code,/^\d{6}$/);
   assert.equal((await as(B,`select join_with_code($1,'',false) r`,[code])).r,'mangler_samtykke');
   assert.equal((await as(B,`select join_with_code($1,'',true) r`,[code])).r,'ok');
@@ -66,6 +66,15 @@ test('tilgang er stengt', async () => {
   await at('2027-03-28 10:32+02');
   for(let i=0;i<5;i++) await as(X,`select join_with_code('000000','x') r`);
   assert.equal((await as(X,`select join_with_code('000000','x') r`)).r,'for_mange_forsok');
+});
+test('familien velger tidene', async () => {
+  await at('2027-04-01 07:00+02');
+  await assert.rejects(as(L,`select set_times('08:00','10:00','10:05')`)); await assert.rejects(as(L,`select set_times('11:00','10:00','11:00')`)); await assert.rejects(as(B,`select set_times('08:00','10:00','11:00')`));
+  await as(L,`select set_times('07:15','09:00','11:00')`);
+  let s=await state(L); assert.equal(s.deadline,'10.00','gamle tider gjelder til telefonen har hentet de nye'); assert.deepEqual(s.times,{morning:'07.15',deadline:'09.00',alert:'11.00'}); assert.equal(s.timesPending,true);
+  await as(B,'select heartbeat(50)'); s=await state(B); assert.equal(s.morning,'07.15'); assert.equal(s.deadline,'09.00'); assert.equal(s.alertAt,'11.00'); assert.equal(s.timesPending,false);
+  await at('2027-04-01 10:59+02'); assert.equal((await srv('select server_tick() n'))[0].n,0);
+  await at('2027-04-01 11:00+02'); assert.equal((await srv('select server_tick() n'))[0].n,1);
 });
 test('mamma kan koble fra', async () => {
   await as(B,'select leave_circle()'); assert.equal((await state(L)).status,'ikke_koblet'); assert.equal((await state(B)).role,null);
