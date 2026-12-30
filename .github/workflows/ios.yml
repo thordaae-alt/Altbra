@@ -22,6 +22,7 @@ jobs:
           xcodebuild -version
           npx expo prebuild -p ios --no-install
           cd ios && pod install
+          /usr/libexec/PlistBuddy -c 'Set :CFBundleVersion ${{ github.run_number }}' Altbra/Info.plist
       - name: Bygg
         run: |
           set -o pipefail
