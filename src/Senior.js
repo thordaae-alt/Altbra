@@ -10,11 +10,12 @@ const list = (a) => a.length < 2 ? (a[0] ?? 'Familien') : `${a.slice(0, -1).join
 // Samme form som den gule knappen: en rund flate med et kraftig tegn i.
 const Phone = ({ size = 60 }) => <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.deep, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
   <Svg width={size * 0.54} height={size * 0.54} viewBox="0 0 24 24"><Path fill={C.sun} d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.3 1z" /></Svg></View>;
+// Vises bare etter at hun har bedt om å bli oppringt, aldri på den daglige skjermen.
 // iPhone spør selv «Ring 113?» før den ringer, så et feiltrykk ringer ikke av seg selv.
 const Urgent = () => <Pressable accessibilityRole="button" accessibilityLabel="Haster det? Ring 113" onPress={() => { if (!DEMO) Linking.openURL('tel:113'); }}
   style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
   <T bold size={21}>Haster det? Ring</T>
-  <View style={{ backgroundColor: '#B3261E', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 3 }}><T bold size={25} color={C.white}>113</T></View></Pressable>;
+  <View style={{ backgroundColor: C.deep, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 3 }}><T bold size={25} color={C.white}>113</T></View></Pressable>;
 
 // Vises én gang, mens familien fortsatt har mammas telefon i hånden.
 function Guide({ name, onDone }) {
@@ -44,7 +45,7 @@ function About({ names, onClose, onLeft }) {
   return <Screen>
     <View style={{ gap: 18 }}><H>Om Alt bra?</H>
       <T size={21}>{names} ser når du har svart. Svarer du ikke, får de beskjed. Da ser de også når appen sist var i bruk, og hvor mye strøm telefonen hadde.</T>
-      <T size={21}>Ingen ser hvor du er.</T><T size={21}>Spørsmål? altbra@vokstfra.no</T>
+      <T size={21}>Ingen ser hvor du er.</T><T size={21}>Appen er ikke en trygghetsalarm. Ring 113 når det haster.</T><T size={21}>Spørsmål? altbra@vokstfra.no</T>
       <Link label="Jeg vil slutte med appen" onPress={() => setSure(true)} /></View>
     <Btn big kind="sun" label="Tilbake" onPress={onClose} />
   </Screen>;
@@ -94,7 +95,6 @@ export default function Senior({ st, pending, onCheck, onUndo, onLeft, notifOk }
         style={({ pressed }) => ({ minHeight: 92, borderRadius: 46, backgroundColor: pressed ? '#EEF3F5' : C.white, borderWidth: 4, borderColor: C.deep, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12, paddingRight: 10, paddingVertical: 10 })}>
         <Phone /><T bold size={23} maxFontSizeMultiplier={1.3} style={{ flex: 1, letterSpacing: -0.4 }}>{asked === 'venter' ? 'Sender ...' : 'Kan noen ringe meg?'}</T>
       </Pressable>
-      <Urgent />
     </View>
   </Screen>;
 }
