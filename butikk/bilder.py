@@ -7,7 +7,7 @@ def frame(b,png,bg,bar,title,time,name):
     g=b.new_page(viewport={'width':440,'height':956},device_scale_factor=3)
     im='data:image/png;base64,'+base64.b64encode(png).decode()
     g.goto(F.rsplit('/',1)[0]+'/index.html')
-    g.set_content(f'''<style>@font-face{{font-family:A;font-weight:700;src:url({F}/700.woff2)}}*{{box-sizing:border-box}}body{{margin:0;background:{bg};color:{INK};font:700 20px A;height:956px;overflow:hidden;text-align:center}}
+    g.set_content(f'''<style>@font-face{{font-family:A;font-weight:700;src:url({F}/schibsted-700.woff2)}}*{{box-sizing:border-box}}body{{margin:0;background:{bg};color:{INK};font:700 20px A;height:956px;overflow:hidden;text-align:center}}
 h1{{font-size:43px;line-height:1.1;letter-spacing:-.01em;margin:0;height:172px;display:flex;align-items:center;justify-content:center;padding:26px 28px 0;text-wrap:balance}}
 .p{{width:364px;height:800px;margin:20px auto 0;border-radius:56px;background:{INK};padding:11px}}.s{{border-radius:46px;overflow:hidden;background:{bar};height:778px;position:relative}}.b{{height:50px;display:flex;justify-content:space-between;align-items:center;padding:6px 26px 0 34px;font-size:16px}}
 .b i{{position:absolute;left:50%;top:11px;width:98px;height:28px;margin-left:-49px;border-radius:14px;background:{INK}}}.b u{{width:25px;height:12px;border:1.5px solid {INK};border-radius:4px;padding:1.5px}}.b u:after{{content:'';display:block;height:100%;width:80%;background:{INK};border-radius:1.5px}}img{{width:342px;display:block}}</style>

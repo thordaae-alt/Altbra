@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 export const C = { ink: '#12303A', deep: '#0F3B47', sun: '#FFC93C', sky: '#DCEBF1', alarm: '#FF9A56', white: '#FFFFFF', soft: '#3B5660', line: '#C9DAE0' };
-export const F = { r: 'AtkinsonHyperlegible_400Regular', b: 'AtkinsonHyperlegible_700Bold' };
+export const F = { r: 'SchibstedGrotesk_400Regular', b: 'SchibstedGrotesk_700Bold' };
 
 export function T({ size = 20, bold, color = C.ink, center, style, children, ...p }) {
   return <Text {...p} style={[{ fontFamily: bold ? F.b : F.r, fontSize: size, lineHeight: Math.round(size * (size > 30 ? 1.12 : size > 25 ? 1.22 : 1.4)), color, textAlign: center ? 'center' : 'left' }, style]}>{children}</Text>;

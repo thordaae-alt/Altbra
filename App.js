@@ -3,7 +3,9 @@ import { AccessibilityInfo, ActivityIndicator, AppState, Pressable, View } from 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFonts, AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from '@expo-google-fonts/atkinson-hyperlegible';
+import { useFonts } from '@expo-google-fonts/schibsted-grotesk/useFonts';
+import { SchibstedGrotesk_400Regular } from '@expo-google-fonts/schibsted-grotesk/400Regular';
+import { SchibstedGrotesk_700Bold } from '@expo-google-fonts/schibsted-grotesk/700Bold';
 import { api, canLeaveDemo, CONFIGURED, DEMO, setDemo } from './src/api';
 import { sync } from './src/shop';
 import { battery, onQuickAnswer, planReminders, setupNotifications } from './src/phone';
@@ -100,7 +102,7 @@ function Demo({ s, refresh, leave, children }) {
   </View><SafeAreaInsetsContext.Provider value={{ ...inset, top: 0 }}>{children}</SafeAreaInsetsContext.Provider></View>;
 }
 export default function App() {
-  const [ok] = useFonts({ AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold });
+  const [ok] = useFonts({ SchibstedGrotesk_400Regular, SchibstedGrotesk_700Bold });
   if (!ok) return null;
   return <SafeAreaProvider><StatusBar style="dark" />{CONFIGURED ? <Main /> : <Screen><H>Appen mangler oppsett</H><T>Databaseadressen er ikke satt. Se LESMEG.</T></Screen>}</SafeAreaProvider>;
 }
