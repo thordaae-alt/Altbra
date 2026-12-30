@@ -23,7 +23,7 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
   const save = () => { clearTimeout(wait.current); const t = latest.current; latest.current = null; return t ? act(() => api.setTimes(t)) : null; };
   const change = (t) => { setTimes(t); latest.current = t; clearTimeout(wait.current); wait.current = setTimeout(save, 1200); };
   const done = async () => { if (await save() !== false) close(); };
-  const act = async (fn) => { setErr(null); try { await fn(); await refresh(); return true; } catch { setErr('Det ble ikke lagret. Sjekk nettet og prøv igjen.'); return false; } };
+  const act = async (fn) => { setErr(null); try { await fn(); await refresh(); return true; } catch (e) { setErr(e?.code ? 'Det ble ikke lagret. Prøv igjen.' : 'Det ble ikke lagret. Sjekk nettet og prøv igjen.'); return false; } };
   const back = async () => { if (await save() !== false) { setErr(null); setPage(null); } };
   const short = (iso) => `${Number(iso.slice(8))}.${Number(iso.slice(5, 7))}.`;
   const name = st.seniorName;

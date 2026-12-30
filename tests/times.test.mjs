@@ -15,3 +15,9 @@ test('ingen valg kan gi tider databasen avviser', () => {
     assert.ok(m >= 300 && a <= 1380 && d >= m && a >= d + 15 && a <= d + 240, JSON.stringify(x));
   }
 });
+
+test('hilsenen passer til klokkeslettet', async () => {
+  const { hello } = await import('../src/times.mjs');
+  assert.deepEqual(['05.00', '08.00', '09.55', '10.00', '13.00', '17.55', '18.00', '22.40'].map(hello),
+    ['God morgen', 'God morgen', 'God morgen', 'God dag', 'God dag', 'God dag', 'God kveld', 'God kveld']);
+});

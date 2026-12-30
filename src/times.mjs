@@ -11,3 +11,5 @@ export function moveTime(value, key, t) {
   a = within(a, d + 15, Math.min(1380, d + 240));
   return { ...value, morning: toText(m), deadline: toText(d), alert: toText(a) };
 }
+// Hilsenen i spørsmålet følger klokkeslettet familien har valgt.
+export const hello = (t) => { const n = toMin(t); return n < 600 ? 'God morgen' : n < 1080 ? 'God dag' : 'God kveld'; };

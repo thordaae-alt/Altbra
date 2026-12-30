@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Battery from 'expo-battery';
 import { api, DEMO } from './api';
+import { hello } from './times.mjs';
 
 const web = Platform.OS === 'web';
 if (!web) Notifications.setNotificationHandler({
@@ -58,9 +59,9 @@ export function planReminders(state, level) {
       const d = at(i, ...hm(state.deadline)); const iso = d.toLocaleDateString('sv-SE');
       if (state.pausedUntil && iso >= state.pausedFrom && iso <= state.pausedUntil) continue;
       if (i === 0 && state.status === 'ok') continue;
-      await plan(at(i, ...hm(state.morning)), `God morgen, ${state.seniorName}`, 'Går det bra? Trykk her.', 'svar');
+      await plan(at(i, ...hm(state.morning)), `${hello(state.morning)}, ${state.seniorName}`, 'Går det bra? Trykk her.', 'svar');
       if (state.deadline !== state.morning) await plan(d, `${state.seniorName}, går det bra?`, 'Du har ikke svart ennå. Trykk her.', 'svar');
     }
-    if (level != null && level <= 40) await plan(at(0, 20, 0), 'Husk å lade telefonen', 'Da virker den i morgen tidlig.');
+    if (level != null && level <= 40) await plan(at(0, 20, 0), 'Husk å lade telefonen', 'Da virker den i morgen også.');
   }).catch((e) => console.warn('påminnelser', e));
 }
