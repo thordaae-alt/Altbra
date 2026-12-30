@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, Pressable, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -52,12 +52,14 @@ function Main() {
         // Gårsdagens «alt bra» skal aldri vises som dagens.
         return y.role && y.day !== api.today() ? { ...y, day: api.today(), status: 'venter', checkedAt: null, canUndo: false } : y;
       });
-      setStale(lastOk.current ?? 'ukjent');
+      setStale(lastOk.current ?? 'nei');
     } finally { busy.current = false; }
   }, []);
 
   useEffect(() => {
-    (async () => { const p = await store.get('pending'); pend.current = p; setPending(p); refresh(); })();
+    (async () => { const p = await store.get('pending');
+      // Et svar rett fra varselet kan ha kommet først. Det skal aldri overskrives.
+      if (!pend.current) { pend.current = p; setPending(p); } refresh(); })();
     const t = setInterval(refresh, 20000);
     const a = AppState.addEventListener('change', (x) => { if (x === 'active') { asked.current = null; refresh(); } });
     return () => { clearInterval(t); a.remove(); };
@@ -67,7 +69,7 @@ function Main() {
   const undo = async () => { try { await api.undo(); } catch {} refresh(); };
   const [sending, setSending] = useState(false);
   const answer = useRef(null);
-  const onCheck = async () => { setSending(true); try { await check(); } finally { setSending(false); } };
+  const onCheck = async () => { setSending(true); try { await check(); if (!pend.current) AccessibilityInfo.announceForAccessibility('Takk. Svaret er sendt.'); } finally { setSending(false); } };
 
   answer.current = onCheck;
   useEffect(() => onQuickAnswer(async () => { const c = await store.get('state'); if (c?.role === 'senior') answer.current(); }), []);

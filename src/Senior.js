@@ -1,7 +1,7 @@
 // Mammas side. Regler: samme spørsmål hver dag, én knapp, ingen menyer, og ingenting hun kan gjøre galt.
 // «Kan noen ringe meg?» vises bare hvis de pårørende har slått den på.
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { api, DEMO } from './api';
@@ -57,6 +57,7 @@ export default function Senior({ st, pending, onCheck, onUndo, onLeft, notifOk }
   const [asked, setAsked] = useState(null); const [about, setAbout] = useState(false); const [guided, setGuided] = useState(true);
   useEffect(() => { if (DEMO) setGuided(!api.demo.guide); else AsyncStorage.getItem('guided').then((v) => setGuided(!!v)); }, []);
   const names = list(st.family);
+  const size = Math.min(320, useWindowDimensions().width - 48); // små iPhoner og forstørret skjerm
   const askCall = async () => {
     setAsked('venter');
     try { await api.requestCall(); setAsked('ok'); setTimeout(() => setAsked(null), 120000); } catch { setAsked('feil'); }
@@ -93,7 +94,7 @@ export default function Senior({ st, pending, onCheck, onUndo, onLeft, notifOk }
   return <Screen center>
     <H center size={46}>{`${st.seniorName},\ngår det bra?`}</H>
     <Pressable accessibilityRole="button" accessibilityLabel="Ja, alt bra" onPress={onCheck}
-      style={({ pressed }) => ({ width: 320, height: 320, borderRadius: 160, borderWidth: 14, borderColor: '#F3E6B8', backgroundColor: pressed ? '#F2B400' : C.sun, alignItems: 'center', justifyContent: 'center', gap: 8 })}>
+      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, borderWidth: 14, borderColor: '#F3E6B8', backgroundColor: pressed ? '#F2B400' : C.sun, alignItems: 'center', justifyContent: 'center', gap: 8 })}>
       <Check size={92} /><T bold size={52} maxFontSizeMultiplier={1.15}>Alt bra</T>
     </Pressable>
     <View style={{ alignSelf: 'stretch', gap: 14 }}>

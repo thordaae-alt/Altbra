@@ -13,7 +13,7 @@ before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth;
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
@@ -84,6 +84,15 @@ test('familien kan endre navnene', async () => {
   await assert.rejects(as(B,`select set_names('X','Y',false)`)); await as(L,`select set_names('Bjørg Marie','',false)`); assert.equal((await state(L)).seniorName,'Bjørg Marie');
   await as(L,`select set_names('Bjørg','Mamma',true)`); assert.equal((await state(B)).seniorName,'Mamma'); assert.equal((await state(L)).greetLabel,true);
   await as(L,`select set_names('Bjørg','Mamma',false)`); assert.equal((await state(B)).seniorName,'Bjørg'); assert.equal((await state(L)).seniorName,'Mamma');
+});
+test('telefonnumre kan endres av familien', async () => {
+  await assert.rejects(as(B,`select set_phones('1','2','3')`)); await as(L,`select set_phones('900 00 000','Kari','')`);
+  const s=await state(L); assert.equal(s.seniorPhone,'900 00 000'); assert.equal(s.neighbourName,'Kari'); assert.equal(s.neighbourPhone,null);
+});
+test('pause som settes etter varselet stopper flere varsler', async () => {
+  await at('2027-03-30 11:01+02'); assert.equal((await srv('select server_tick() n'))[0].n,1); assert.equal((await state(L)).status,'ikke_svart');
+  await as(L,`select set_pause('2027-03-30','2027-03-30')`); assert.equal((await state(L)).status,'pause');
+  await at('2027-03-30 11:40+02'); assert.equal((await srv('select server_tick() n'))[0].n,0); await as(L,'select set_pause(null,null)');
 });
 test('pause med valgt første og siste dag', async () => {
   await at('2027-04-01 12:00+02'); await as(B,`select check_in('2027-04-01')`);

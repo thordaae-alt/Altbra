@@ -49,6 +49,7 @@ function createLive() {
     takeAlert: () => call('take_alert'),
     setTimes: (t) => call('set_times', times(t)),
     setNames: (own, label, greet) => call('set_names', { p_own_name: own, p_senior_name: label, p_greet_label: greet }),
+    setPhones: (senior, nName, nPhone) => call('set_phones', { p_senior_phone: senior, p_neighbour_name: nName, p_neighbour_phone: nPhone }),
     setCallButton: (on) => call('set_call_button', { p_on: on }),
     addSms: (name, phone) => call('add_sms_contact', { p_name: name, p_phone: phone }),
     removeSms: (id) => call('remove_sms_contact', { p_id: id }),
