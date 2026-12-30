@@ -70,7 +70,7 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
         <T size={17} color={C.soft} style={{ paddingHorizontal: 18 }}>En ekstra knapp hos {name}. Det er enklest uten.</T></View>
       <Menu>
         <Item label={`Har ${name} fått ny telefon?`} onPress={() => setPage('ny')} />
-        {st.pay?.on ? <Item label="Abonnement" value={st.pay.ended || !st.pay.covered ? 'Avsluttet' : st.pay.mine ? 'Aktivt' : 'Betalt av familien'} onPress={() => setPage('abonnement')} /> : null}
+        {st.pay?.on ? <Item label="Abonnement" value={!st.pay.covered ? 'Ikke aktivt' : st.pay.ended ? 'Avsluttet' : st.pay.mine ? 'Aktivt' : 'Betalt av familien'} onPress={() => setPage('abonnement')} /> : null}
         <Item label="Følg flere" onPress={() => setPage('flere')} />
         <Item label="Koble meg fra" onPress={() => setPage('slutt')} last />
       </Menu>
@@ -91,6 +91,10 @@ function Unlock({ refresh }) {
 }
 function Subscription({ st, refresh }) {
   const s = useStore(refresh); const { mine, covered, ended } = st.pay; const live = covered && !ended;
+  // Ingen har betalt, eller det er helt slutt. Da kan man starte herfra.
+  if (!covered) return <View style={{ gap: 14 }}><T>{`Ingen i familien har et aktivt abonnement. Dere får ikke beskjed hvis ${st.seniorName} ikke svarer.`}</T>
+    {s.p?.month ? <><Btn big kind="dark" busy={s.busy === SKU.month} disabled={!!s.busy} label={s.p.trial ? 'Prøv gratis i 14 dager' : 'Start abonnementet'} onPress={() => s.buy(SKU.month)} />
+      <T size={17} color={C.soft}>{s.p.trial ? 'Deretter' : 'Det koster'} {s.p.month} i måneden for hele familien. Fornyes til du sier opp i App Store.</T></> : <Btn big kind="dark" busy={!s.err && !s.p} label="Prøv igjen" onPress={s.load} />}<Err>{s.err}</Err><Legal s={s} /></View>;
   return <View style={{ gap: 14 }}><T>{live ? mine ? 'Du betaler for hele familien.' : 'En annen i familien betaler. Du bruker appen gratis.' : 'Abonnementet er avsluttet.'}</T>
     {mine || !live ? <Btn label="Endre eller si opp i App Store" onPress={() => manage().catch(() => {})} /> : null}<Err>{s.err}</Err><Legal s={s} /></View>;
 }
@@ -195,7 +199,7 @@ function Person({ st, stale, refresh, notifOk, onAll, onAdd, onLeft }) {
     paminnet: ['Ikke svart ennå', `Fristen gikk ut kl. ${st.deadline}. Dere får varsel kl. ${st.alertAt}.`],
     pause: st.pausedUntil && st.pausedFrom <= st.day ? ['På pause', `Til og med ${longDate(st.pausedUntil)}`] : ['Klar til i morgen', `Første svar ventes i morgen før kl. ${st.deadline}`],
     ikke_koblet: ['Ikke koblet til', 'Dere får ingen varsler før telefonen er koblet til.'],
-    av: ['Varslene er av', 'Abonnementet er avsluttet.'],
+    av: ['Varslene er av', 'Ingen i familien har et aktivt abonnement.'],
   }[st.status];
   const send = async () => { setSent('venter'); try { await api.sendGreeting(msg); setMsg(''); setSent('ok'); refresh(); } catch { setSent('feil'); } };
   const ok = st.status === 'ok'; const day = st.days.find((d) => d.day === sel) ?? st.days[st.days.length - 1];
