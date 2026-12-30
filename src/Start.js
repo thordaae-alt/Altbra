@@ -1,4 +1,5 @@
 import NameChoice from './NameChoice';
+import Welcome from './Welcome';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from './api';
@@ -24,15 +25,7 @@ export default function Start({ onDone }) {
   };
   const back = <Link label="Tilbake" onPress={() => go('velg')} />;
 
-  if (step === 'velg') return <Screen>
-    <View style={{ gap: 14 }}><T bold size={24}>Alt bra?</T><H size={42}>Hvem skal bruke denne telefonen?</H></View>
-    <View style={{ gap: 14 }}>
-      <Btn big kind="sun" label="Jeg bor alene og skal svare" onPress={() => go('senior')} />
-      <Btn big kind="dark" label="Jeg vil følge med på noen" onPress={() => go('familie')} />
-      <Btn big label="Jeg har fått en kode av familien" onPress={() => go('kode')} />
-    </View>
-    <T size={17}>Alt bra? er ikke en trygghetsalarm og varsler ikke nødetatene. Ring 113 når det er fare for liv.</T>
-  </Screen>;
+  if (step === 'velg') return <Welcome go={go} />;
 
   if (step === 'senior' || step === 'kode') {
     const senior = step === 'senior';
