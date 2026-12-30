@@ -3,7 +3,7 @@ export function createDemo() {
   const day = '2026-12-30';
   const person = (o) => ({ id: String(Math.random()), senior: '', label: '', greet: false, morning: '08.00', deadline: '10.00', alert: '10.30', at: null, late: false, handled: null, greeting: null, from: null, from_: null, pause: null,
     phone: '', nName: '', nPhone: '', callButton: false, sms: [], family: ['Line'], old: Array(6).fill(null), ...o });
-  let all = [person({ senior: 'Bjørg', label: 'Mamma', greeting: 'God morgen, mamma! Vi kommer på besøk lørdag.', from: 'Line', phone: '400 00 000', nName: 'Kari', nPhone: '400 00 001', family: ['Line', 'Anders'], old: ['08.20', '08.05', '10.09', '08.47', '08.15', '08.31'] })];
+  let all = [person({ senior: 'Bjørg', label: 'Mamma', greeting: 'God morgen, mamma! Vi kommer på besøk lørdag.', from: 'Line', phone: '400 00 000', nName: 'naboen', nPhone: '400 00 001', family: ['Line', 'Anders'], old: ['08.20', '08.05', '10.09', '08.47', '08.15', '08.31'] })];
   let cur = all[0];
   const each = (k) => ({ set: (v) => all.forEach((p) => { p[k] = v; }), get: () => cur?.[k] });
   const s = Object.defineProperties({ role: 'senior', now: '08.12', guide: false }, { at: each('at'), handled: each('handled') });
