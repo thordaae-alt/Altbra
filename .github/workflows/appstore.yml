@@ -1,0 +1,23 @@
+# Fyller ut App Store Connect. Sender aldri noe til godkjenning.
+name: Fyll ut App Store
+on:
+  workflow_dispatch:
+    inputs:
+      hva: { description: "les, kjop, side eller alt", default: les }
+permissions:
+  contents: read
+concurrency: appstore
+jobs:
+  fyll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node butikk/appstore.mjs
+        env:
+          MODE: ${{ inputs.hva }}
+          KID: KA5898C399
+          ISS: a666d15c-499d-4a66-b67c-5ad7053414be
+          ASC_KEY: ${{ secrets.ASC_KEY }}
