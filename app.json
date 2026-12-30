@@ -12,6 +12,9 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleDevelopmentRegion": "nb"
+      },
+      "entitlements": {
+        "aps-environment": "production"
       }
     },
     "android": {
@@ -31,7 +34,8 @@
         "expo-notifications",
         {
           "color": "#FFC93C",
-          "defaultChannel": "varsler"
+          "defaultChannel": "varsler",
+          "mode": "production"
         }
       ],
       "expo-font"

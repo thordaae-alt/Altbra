@@ -1,0 +1,60 @@
+# Bygger Alt bra? på en Mac hos GitHub og sender den til TestFlight.
+# Uten hemmelighetene prøves bare byggingen, og ingenting sendes.
+name: Bygg iPhone-app
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: ios
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 50
+    env:
+      HAR_NOKKEL: ${{ secrets.ASC_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - name: Lag Xcode-prosjekt
+        run: |
+          xcodebuild -version
+          npx expo prebuild -p ios --no-install
+          cd ios && pod install
+      - name: Bygg
+        run: |
+          set -o pipefail
+          cd ios
+          xcodebuild -workspace Altbra.xcworkspace -scheme Altbra -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Altbra.xcarchive" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0 archive > "$RUNNER_TEMP/bygg.log" 2>&1 \
+            || { grep -E "error:|\*\* " "$RUNNER_TEMP/bygg.log" | head -40; tail -30 "$RUNNER_TEMP/bygg.log"; exit 1; }
+          tail -2 "$RUNNER_TEMP/bygg.log"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP/Altbra.xcarchive/Products/Applications/Altbra.app" 2>/dev/null | plutil -p - || true
+      - name: Signer og send til TestFlight
+        if: env.HAR_NOKKEL == 'true'
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          printf '%s\n' "$ASC_KEY" | tr -d '\r' > "$RUNNER_TEMP/asc.p8"
+          grep -q 'BEGIN PRIVATE KEY' "$RUNNER_TEMP/asc.p8" && grep -q 'END PRIVATE KEY' "$RUNNER_TEMP/asc.p8" || { echo "::error::ASC_KEY mangler BEGIN- eller END-linjen"; exit 1; }
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $RUNNER_TEMP/asc.p8 -authenticationKeyID $KID -authenticationKeyIssuerID $ISS"
+          for D in export upload; do
+            P="$RUNNER_TEMP/$D.plist"
+            plutil -create xml1 "$P"
+            plutil -insert method -string app-store-connect "$P"
+            plutil -insert destination -string "$D" "$P"
+            plutil -insert teamID -string "$TEAM" "$P"
+            plutil -insert signingStyle -string automatic "$P"
+          done
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Altbra.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/ut" $AUTH
+          cd "$RUNNER_TEMP/ut" && unzip -q ./*.ipa
+          codesign -d --entitlements - --xml Payload/Altbra.app > rett.plist 2>/dev/null
+          grep -q aps-environment rett.plist || { echo "::error::Push-varsler mangler i signaturen"; exit 1; }
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Altbra.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/upload.plist" -exportPath "$RUNNER_TEMP/opp" $AUTH
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/asc.p8"

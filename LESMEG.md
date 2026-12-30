@@ -12,15 +12,10 @@ Supabase-prosjektet heter **Altbra** (`scnizxmjlcqhovzrocis`, Stockholm). Alt br
 Databasen, varslingen og minuttjobben er satt opp. Anonym innlogging må være slått på under Authentication.
 
 ## Bygge til iPhone
-Med skytjenesten til Expo (Mac trengs ikke, men en datamaskin med Node):
+GitHub → Actions → «Bygg iPhone-app» → Run workflow. Appen havner i TestFlight. Mac trengs ikke.
 
-    npm install
-    npx eas-cli@latest login
-    npx eas-cli@latest init
-    npx eas-cli@latest build -p ios --profile production
-    npx eas-cli@latest submit -p ios
-
-Du logger inn med Expo- og Apple-kontoen underveis. Si ja når den spør om å lage pushnøkkel. Appen dukker opp i TestFlight.
+GitHub-hemmeligheter: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`.
+Supabase-hemmeligheter (bare i prosjektet Altbra): `APNS_TEAM_ID`, `APNS_KEY_ID`, `APNS_KEY`.
 
 ## Test
     npm test

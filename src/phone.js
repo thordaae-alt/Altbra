@@ -2,7 +2,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Battery from 'expo-battery';
-import Constants from 'expo-constants';
 import { api, DEMO } from './api';
 
 const web = Platform.OS === 'web';
@@ -23,8 +22,7 @@ export async function setupNotifications(wantPush) {
   if (!p.granted && p.canAskAgain) p = await Notifications.requestPermissionsAsync();
   if (!p.granted) return false;
   if (wantPush) {
-    const projectId = Constants.expoConfig?.extra?.eas?.projectId;
-    const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+    const { data } = await Notifications.getDevicePushTokenAsync(); // Apples egen adresse til telefonen
     await api.savePushToken(data);
   }
   return true;
