@@ -6,7 +6,7 @@ import Scene from './Scene';
 import { buy, products, restore, SKU } from './shop';
 import { Btn, C, Err, H, Link, T } from './ui';
 
-export const PRIVACY = 'https://altbra.netlify.app/personvern'; export const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+export const PRIVACY = 'https://altbraappen.no/personvern'; export const TERMS = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 export const FAIL = { butikk: 'Kjøpet gikk ikke gjennom. Du er ikke trukket. Prøv igjen.', ikke_bekreftet: 'Vi fikk ikke bekreftet kjøpet ennå. Åpne appen igjen om litt, så ordner det seg.' };
 
 // Felles for alle kjøp: henter prisene fra Apple og holder styr på hva som skjer.
