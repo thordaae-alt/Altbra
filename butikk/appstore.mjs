@@ -22,6 +22,11 @@ const infos = (await get(`/v1/apps/${app.id}/appInfos?include=appInfoLocalizatio
 const builds = (await get(`/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5`)).data; const groups = await get(`/v1/apps/${app.id}/subscriptionGroups?include=subscriptions`); const iaps = (await get(`/v1/apps/${app.id}/inAppPurchasesV2`)).data;
 if (MODE === 'les') {
   console.log(JSON.stringify({ app: app.attributes, infos: infos.data.map((x) => [x.id, x.attributes]), incl: infos.included?.map((x) => [x.type, x.id, x.attributes]), versions: versions.data.map((x) => [x.id, x.attributes]), vincl: versions.included?.map((x) => [x.type, x.id, x.attributes]), builds: builds.map((x) => [x.id, x.attributes.version, x.attributes.processingState, x.attributes.expired]), groups: groups.data.map((x) => x.attributes), subs: groups.included?.map((x) => [x.id, x.attributes]), iaps: iaps.map((x) => [x.id, x.attributes]) }, null, 1));
+  for (const g of groups.data) { console.log('GRUPPE', JSON.stringify((await get(`/v1/subscriptionGroups/${g.id}/subscriptionGroupLocalizations`)).data.map((x) => x.attributes))); }
+  for (const x of groups.included ?? []) {
+    const full = await get(`/v1/subscriptions/${x.id}`); console.log('ABO', JSON.stringify(full.data.attributes), Object.keys(full.data.relationships).join(' '));
+    for (const k of Object.keys(full.data.relationships)) { const u = full.data.relationships[k].links?.related; if (!u || /pricePoints|group$/i.test(k)) continue; const r = await get(u).catch((e) => ({ data: e.message.slice(0, 160) })); console.log('  ', k, JSON.stringify(Array.isArray(r.data) ? r.data.slice(0, 4).map((y) => [y.id.slice(0, 60), y.attributes]) : r.data?.attributes ?? r.data).slice(0, 700)); }
+  }
   process.exit(0);
 }
 
