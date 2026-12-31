@@ -29,7 +29,7 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
   const short = (iso) => `${Number(iso.slice(8))}.${Number(iso.slice(5, 7))}.`;
   const name = st.seniorName;
   const pages = {
-    tider: ['Tidspunkter', <><T>Velg tidene som passer dere.</T><Times name={name} value={times} onChange={change} />{st.timesPending ? <T size={17}>De nye tidene er lagret. De gjelder så snart telefonen til {name} har hentet dem, som regel innen i morgen.</T> : null}</>],
+    tider: ['Tidspunkter', <><T>Velg tidene som passer dere.</T><Times name={name} value={times} onChange={change} />{st.timesPending ? <T size={17}>De nye tidene er lagret, og gjelder når {name} har svart i dag. Til da gjelder de gamle, så dere ikke får falsk alarm.</T> : null}</>],
     pause: [`Pause når ${name} er bortreist`, <Pause st={st} act={act} />],
     navn: ['Navn', <Names st={st} act={act} done={back} />],
     telefon: ['Telefonnumre', <Phones st={st} act={act} done={back} />],
@@ -202,7 +202,7 @@ function Person({ st, stale, refresh, notifOk, onAll, onAdd, onLeft }) {
 
   const [title, sub] = {
     ok: ['Alt bra', `Svarte klokken ${st.checkedAt}`],
-    venter: ['Ikke svart ennå', `Fristen er klokken ${st.deadline}`],
+    venter: ['Ikke svart ennå', st.timesPending && st.times.deadline !== st.deadline ? `I dag er fristen klokken ${st.deadline}. Den nye, klokken ${st.times.deadline}, gjelder når ${st.seniorName} har svart.` : `Fristen er klokken ${st.deadline}`],
     paminnet: ['Ikke svart ennå', `Fristen gikk ut kl. ${st.deadline}. Dere får varsel kl. ${st.alertAt}.`],
     pause: st.pausedUntil && st.pausedFrom <= st.day ? ['På pause', `Til og med ${longDate(st.pausedUntil)}`] : ['Klar til i morgen', `Første svar ventes i morgen før kl. ${st.deadline}`],
     ikke_koblet: ['Ikke koblet til', 'Dere får ingen varsler før telefonen er koblet til.'],
