@@ -39,7 +39,7 @@ export default function Pay({ name, mode, stops, refresh, onLater }) {
       </View>
       <View style={{ gap: 6 }}>
         {p?.month ? <><Btn big kind="dark" busy={s.busy === SKU.month} disabled={!!s.busy} label={trial ? 'Start gratis' : 'Start igjen'} onPress={() => s.buy(SKU.month)} />
-          <T center size={16} color={C.soft} style={{ marginTop: 6 }}>{trial ? `Du betaler ingenting i dag. Vi sier fra før prøvetiden er over. Etter det fornyes abonnementet til du sier opp i App Store.` : 'Fornyes hver måned til du sier opp i App Store.'}</T>
+          <T center size={16} color={C.soft} style={{ marginTop: 6 }}>{trial ? `Du betaler ingenting i dag. Etter 14 dager starter abonnementet av seg selv, og det fornyes til du sier opp i App Store.` : 'Fornyes hver måned til du sier opp i App Store.'}</T>
           {p.year ? <View style={{ alignItems: 'center' }}><Link label={`Eller ${p.year} i året`} onPress={() => { if (!s.busy) s.buy(SKU.year); }} /></View> : null}</>
           : <Btn big kind="dark" busy={!s.err && !p} label="Prøv igjen" onPress={s.load} />}
         {onLater ? <View style={{ alignItems: 'center' }}><Small label="Ikke nå" onPress={onLater} /></View> : null}

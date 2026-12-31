@@ -13,7 +13,7 @@ before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key);
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon', '0009_flere', '0010_betaling', '0011_kveldstider', '0012_abonnement']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon', '0009_flere', '0010_betaling', '0011_kveldstider', '0012_abonnement', '0013_uten_provevarsel']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
@@ -171,7 +171,7 @@ test('betaling dekker familien, og varslene stopper aldri uten beskjed', async (
   await save({ id:'2', product:'no.altbra.flere', signed:'2027-06-01 12:00+02' }, P); const f=(await as(P,`select create_circle('Per','Astrid','Farmor','08:00','10:00','10:30') c`)).c;
   assert.equal((await hdr(f,P,'select get_state() s')).s.pay.covered,true); await hdr(f,P,'select leave_circle()');
   await db.exec('delete from outbox'); await at('2027-06-12 08:00+02'); await srv('select server_tick()'); assert.deepEqual(await titles(P),[]);
-  await at('2027-06-12 13:00+02'); await as(S,`select check_in('2027-06-12')`); await srv('select server_tick()'); await srv('select server_tick()'); assert.deepEqual(await titles(P),['Prøvetiden er snart over']); assert.deepEqual(await titles(T),[]);
+  await at('2027-06-12 13:00+02'); await as(S,`select check_in('2027-06-12')`); await srv('select server_tick()'); await srv('select server_tick()'); assert.deepEqual(await titles(P),[]); assert.deepEqual(await titles(T),[]);
   // Fornyet, og en gammel melding som kommer for sent endrer ingenting
   await save({ expires:'2027-07-15 12:00+02', autoRenew:true, signed:'2027-06-15 12:00+02' }); await save({ expires:'2027-06-15 12:00+02', trial:true, signed:'2027-06-01 12:00+02' });
   await db.exec('delete from outbox'); await at('2027-07-15 13:00+02'); await as(S,`select check_in('2027-07-15')`); await srv('select server_tick()'); await srv('select server_tick()');
