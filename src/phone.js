@@ -35,7 +35,7 @@ export async function setupNotifications(wantPush) {
   if (!p.granted) return false;
   if (wantPush) {
     const { data } = await Notifications.getDevicePushTokenAsync(); // Apples egen adresse til telefonen
-    await api.savePushToken(data);
+    try { await api.savePushToken(data); } catch (e) { if (wantPush === 'viktig') throw e; } // hos den som bor alene er dette bare et tillegg
   }
   return true;
 }
@@ -45,7 +45,7 @@ export async function setupNotifications(wantPush) {
 let running = Promise.resolve();
 export function planReminders(state, level) {
   if (web || DEMO || state?.role !== 'senior') return;
-  running = running.then(async () => {
+  return running = running.then(async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
     if (state.status === 'av') return; // familien har stoppet tjenesten, da skal ikke telefonen spørre
     if (state.status === 'ok') await Notifications.dismissAllNotificationsAsync();

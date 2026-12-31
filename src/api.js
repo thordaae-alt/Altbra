@@ -58,6 +58,7 @@ function createLive() {
     checkIn: (day, battery) => call('check_in', { p_day: day, p_battery: battery }),
     undo: () => call('undo_check_in'),
     heartbeat: (battery) => call('heartbeat', { p_battery: battery }),
+    syncTimes: () => call('sync_times'),
     requestCall: () => call('request_call'),
     takeAlert: () => call('take_alert'),
     setTimes: (t) => call('set_times', times(t)),

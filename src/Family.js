@@ -29,7 +29,7 @@ function Settings({ st, refresh, close, first, onAdd, onLeft }) {
   const short = (iso) => `${Number(iso.slice(8))}.${Number(iso.slice(5, 7))}.`;
   const name = st.seniorName;
   const pages = {
-    tider: ['Tidspunkter', <><T>Velg tidene som passer dere.</T><Times name={name} value={times} onChange={change} />{st.timesPending ? <T size={17}>Nye tider gjelder fra neste gang {name} åpner appen.</T> : null}</>],
+    tider: ['Tidspunkter', <><T>Velg tidene som passer dere.</T><Times name={name} value={times} onChange={change} />{st.timesPending ? <T size={17}>De nye tidene er lagret. De gjelder så snart telefonen til {name} har hentet dem, som regel innen i morgen.</T> : null}</>],
     pause: [`Pause når ${name} er bortreist`, <Pause st={st} act={act} />],
     navn: ['Navn', <Names st={st} act={act} done={back} />],
     telefon: ['Telefonnumre', <Phones st={st} act={act} done={back} />],
@@ -85,7 +85,7 @@ function Unlock({ refresh }) {
   const s = useStore(refresh);
   return <View style={{ gap: 8 }}><Err>{s.err}</Err>
     {s.p?.flere ? <Btn kind="sun" busy={s.busy === SKU.flere} disabled={!!s.busy} label={`Lås opp for ${s.p.flere}`} onPress={() => s.buy(SKU.flere)} /> : <Btn busy={!s.err && !s.p} label="Prøv igjen" onPress={s.load} />}
-    <T size={17} color={C.soft}>Du betaler én gang. Etterpå kan du legge til opptil åtte personer, og abonnementet dekker alle.</T><Legal s={s} /></View>;
+    <T size={17} color={C.soft}>Du betaler én gang. Etterpå kan du følge opptil fire personer, og abonnementet dekker alle.</T><Legal s={s} /></View>;
 }
 function Subscription({ st, refresh }) {
   const s = useStore(refresh); const { mine, covered, ended, until, trial, renews, yearly, stops } = st.pay;

@@ -11,7 +11,8 @@ const MSG = {
   for_mange_forsok: 'For mange forsøk. Vent et kvarter og prøv igjen.',
   allerede_koblet: 'Denne telefonen er allerede koblet til.',
   mangler_flere: 'Lås opp «Følg flere» i innstillingene først.',
-  for_mange: 'Du kan følge åtte personer. Koble deg fra en først.',
+  familien_full: 'Ti pårørende er med allerede. En må koble seg fra først.',
+  for_mange: 'Du kan følge fire personer. Koble deg fra en først.',
   nett: 'Fikk ikke kontakt. Sjekk nettet og prøv igjen.',
 };
 

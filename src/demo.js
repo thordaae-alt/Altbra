@@ -30,7 +30,7 @@ export function createDemo() {
     join: async (code, name, consent) => { add(person({ senior: 'Bjørg', label: 'Mamma', family: consent ? ['Line', 'Anders'] : [name, 'Line'] })); s.role = consent ? 'senior' : 'family'; s.guide = consent; return 'ok'; },
     checkIn: async () => { const c = all[0]; c.at = s.now; c.late = s.now >= c.deadline; return 'ok'; },
     undo: async () => { all[0].at = null; return 'ok'; },
-    heartbeat: ok, requestCall: ok, savePushToken: ok,
+    heartbeat: ok,  requestCall: ok, savePushToken: ok,
     leave: async () => { all = s.role === 'family' ? all.filter((p) => p !== cur) : []; cur = all[0]; if (!cur) s.role = null; },
     takeAlert: async () => { cur.handled = cur.family[0]; },
     setTimes: async (t) => { Object.assign(cur, t); },

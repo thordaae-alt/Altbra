@@ -35,7 +35,8 @@
         {
           "color": "#FFC93C",
           "defaultChannel": "varsler",
-          "mode": "production"
+          "mode": "production",
+          "enableBackgroundRemoteNotifications": true
         }
       ],
       "expo-font",

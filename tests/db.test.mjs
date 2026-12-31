@@ -13,7 +13,7 @@ before(async () => {
   await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users (id uuid primary key);
    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid',true),'')::uuid $$;
    grant usage on schema auth to authenticated;`);
-  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon', '0009_flere', '0010_betaling', '0011_kveldstider', '0012_abonnement', '0013_uten_provevarsel']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
+  for (const f of ['0001_altbra', '0003_tider', '0004_ringeknapp', '0005_sms', '0006_pause', '0007_navn', '0008_telefon', '0009_flere', '0010_betaling', '0011_kveldstider', '0012_abonnement', '0013_uten_provevarsel', '0014_stille_signal']) await db.exec(fs.readFileSync(new URL(`../supabase/migrations/${f}.sql`, import.meta.url),'utf8'));
 });
 test('hele flyten', async () => {
   await at('2026-12-29 12:00+01');
@@ -196,4 +196,35 @@ test('databasen godtar alle tider appen lar deg velge', async () => {
   }
   assert.ok(n > 1000);
   await assert.rejects(db.query("select private.check_times('08:00','18:00','22:15')")); await assert.rejects(db.query("select private.check_times('20:00','22:55','23:05')"));
+});
+
+test('stille signal, nye tider uten falsk alarm, og grenser', async () => {
+  const id=(n)=>`00000000-0000-0000-0000-0000000001${String(n).padStart(2,'0')}`; const [M,E]=[id(1),id(2)];
+  await db.exec('update private.settings set pay_on=false');
+  const seen=async()=>(await db.query('select last_seen_at from circles where senior_id=$1',[E])).rows[0].last_seen_at;
+  const nudge=async()=>(await srv('select * from server_claim_nudges()')).map(r=>r.token).filter(t=>t==='T-E').length;
+  const alarms=async()=>{ await srv('select server_tick()'); return (await db.query(`select count(*)::int n from alerts a join circles c on c.id=a.circle_id where c.senior_id=$1`,[E])).rows[0].n; };
+  const tid=async()=>(await db.query('select morning::text m, deadline::text d, next_times from circles where senior_id=$1',[E])).rows[0];
+  await at('2028-01-10 07:00+01');
+  await as(M,`select create_circle('Mia','Ella','Mormor','20:00','21:00','21:30')`);
+  await as(E,`select join_with_code($1,'',true)`,[(await as(M,`select create_code('senior') c`)).c]); await as(E,`select save_push_token('T-E')`); await nudge();
+  // Klokken 11 flyttes tidene til om morgenen. Hun har ikke svart: gamle tider gjelder ut dagen, ingen alarm.
+  await at('2028-01-11 11:00+01'); const før=await seen();
+  await as(M,`select set_times('08:00','09:00','09:15')`); assert.equal(await nudge(),1); assert.equal(await nudge(),0,'bare ett signal per endring');
+  await as(E,'select sync_times()'); assert.equal((await tid()).m,'20:00:00'); assert.equal(await alarms(),0); assert.deepEqual(await seen(),før,'telles ikke som bruk');
+  await as(E,'select heartbeat(80)'); assert.equal((await tid()).m,'20:00:00'); assert.equal(await alarms(),0,'heller ikke når hun åpner appen');
+  assert.equal(await nudge(),0,'ikke klart ennå'); await at("2028-01-11 21:05+01"); await as(M,`select set_times('22:00','22:30','23:00')`); await nudge(); await as(E,'select sync_times()'); assert.equal((await tid()).m,'20:00:00','en ekte alarm kan ikke skyves bort'); await as(M,`select set_times('08:00','09:00','09:15')`); await nudge();
+  await as(E,`select check_in('2028-01-11')`); assert.equal(await nudge(),0); await at('2028-01-12 00:10+01'); assert.equal(await nudge(),1,'prøver igjen når tidene kan tas i bruk'); assert.equal(await nudge(),0); await as(E,'select sync_times()'); assert.equal((await tid()).m,'08:00:00'); assert.equal(await alarms(),0);
+  // Nye tider som ikke har vært ennå, gjelder samme dag.
+  await at('2028-01-12 07:00+01'); await nudge(); await as(M,`select set_times('10:00','12:00','12:30')`); await as(E,'select sync_times()'); assert.equal((await tid()).d,'12:00:00');
+  await at('2028-01-12 12:31+01'); assert.equal(await alarms(),1,'varsler etter de nye tidene');
+  await nudge(); await as(M,`select set_names('Ella','Mormor',true)`); assert.equal(await nudge(),1); await as(M,`select set_phones('99999999',null,null)`); assert.equal(await nudge(),0,'telefonnummer angår ikke henne');
+  await assert.rejects(as(M,'select * from server_claim_nudges()'));
+  // Ti pårørende, og fire å følge.
+  const code=async()=>(await as(M,`select create_code('family') c`)).c;
+  for (let n=11;n<20;n++) assert.equal((await as(id(n),`select join_with_code($1,'P') r`,[await code()])).r,'ok');
+  assert.equal((await as(id(30),`select join_with_code($1,'P') r`,[await code()])).r,'familien_full');
+  for (let n=0;n<3;n++) await as(M,`select create_circle('Mia','X${n}','X${n}','08:00','10:00','10:30')`);
+  await assert.rejects(as(M,`select create_circle('Mia','Y','Y','08:00','10:00','10:30')`),/for_mange/);
+  await db.exec('update private.settings set pay_on=true');
 });

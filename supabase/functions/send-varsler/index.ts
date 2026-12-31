@@ -33,8 +33,8 @@ Deno.serve(async (req) => {
   if (tick.error) console.error("tick", tick.error); // send likevel det som ligger i kø
 
   // SMS og push sendes hver for seg, så den ene virker selv om den andre feiler.
-  const [push, sms] = await Promise.all([sendPush(db), sendSms(db)]);
-  return Response.json({ tickOk: !tick.error, push, sms });
+  const [push, sms, stille] = await Promise.all([sendPush(db), sendSms(db), sendNudges(db)]);
+  return Response.json({ tickOk: !tick.error, push, sms, stille });
 });
 
 async function sendSms(db: any) {
@@ -81,4 +81,27 @@ async function sendPush(db: any) {
   }));
   if (sent.size) await db.rpc("server_sent", { p_ids: [...sent] });
   return sent.size;
+}
+
+// Stille signal: ber telefonen til den som bor alene om å hente nye tider og navn. Ingen lyd, ingenting vises.
+async function sendNudges(db: any) {
+  let token: string | null = null;
+  try { token = await appleToken(); } catch { /* meldt fra om i sendPush */ }
+  if (!token) return "mangler nøkkel";
+  const { data: rows, error } = await db.rpc("server_claim_nudges");
+  if (error) { console.error("stille", error); return "feil"; }
+  await Promise.all((rows ?? []).map(async (r: any) => {
+    try {
+      const res = await fetch(`https://api.push.apple.com/3/device/${r.token}`, {
+        method: "POST",
+        headers: { authorization: `bearer ${token}`, "apns-topic": BUNDLE_ID, "apns-push-type": "background", "apns-priority": "5", "apns-expiration": String(Math.floor(Date.now() / 1000) + 86400) },
+        body: JSON.stringify({ aps: { "content-available": 1 } }),
+      });
+      if (res.ok) { await res.body?.cancel(); return; }
+      const reason = (await res.json().catch(() => ({}))).reason;
+      console.error("apns stille", res.status, reason);
+      if (res.status === 410 || reason === "BadDeviceToken" || reason === "Unregistered") await db.rpc("server_drop_token", { p_token: r.token });
+    } catch (e) { console.error(e); } // går det ikke, hentes endringen neste gang appen åpnes
+  }));
+  return (rows ?? []).length;
 }

@@ -41,11 +41,13 @@ function Main() {
       }
       let s = await api.getState();
       // Hent nye tidspunkter fra familien før påminnelsene planlegges.
-      if (s.role === 'senior' && s.timesPending) { await api.heartbeat(level); s = await api.getState(); }
+      // I bakgrunnen (stille signal) skal det ikke telle som at appen er brukt.
+      const bg = AppState.currentState === 'background';
+      if (s.role === 'senior' && s.timesPending) s = await api.syncTimes();
       setSt(s); setStale(null); lastOk.current = clock(); await store.set('state', s);
-      if (s.role === 'senior') api.heartbeat(level).catch(() => {});
+      if (s.role === 'senior' && !bg) api.heartbeat(level).catch(() => {});
       if (s.role) {
-        if (asked.current !== s.role) { asked.current = s.role; setupNotifications(s.role === 'family').then(setNotifOk).catch(() => { asked.current = null; setNotifOk(false); }); }
+        if (!bg && asked.current !== s.role) { asked.current = s.role; setupNotifications(s.role === 'family' ? 'viktig' : 'tillegg').then(setNotifOk).catch(() => { asked.current = null; setNotifOk(false); }); }
         planReminders(s, level);
         if (s.role === 'family' && s.pay?.on) sync(refresh);
       }
