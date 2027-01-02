@@ -30,7 +30,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --test tests/db.test.mjs tests/times.test.mjs"
+    "test": "node --test tests/db.test.mjs tests/times.test.mjs tests/session.test.mjs"
   },
   "private": true,
   "devDependencies": {

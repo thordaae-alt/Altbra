@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
+import { AppState } from 'react-native';
 import { createDemo } from './demo';
+import { makeSession } from './session.mjs';
 
 const WEB_DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
 export let DEMO = WEB_DEMO; // også på mens noen ser på «Se hvordan appen virker» i den vanlige appen
@@ -23,14 +25,7 @@ function createLive() {
     } },
   });
   // Ingen passord: telefonen får sin egen anonyme bruker første gang.
-  let signing = null;
-  const session = async () => {
-    const { data } = await db.auth.getSession();
-    if (data.session) return;
-    signing ??= db.auth.signInAnonymously().finally(() => { signing = null; });
-    const { error } = await signing;
-    if (error) throw error;
-  };
+  const session = makeSession(db.auth, () => AppState.currentState === 'background');
   // Hvem det gjelder når man følger flere. Databasen sjekker at man faktisk er pårørende til den personen.
   let circle = null;
   const call = async (fn, args) => {
